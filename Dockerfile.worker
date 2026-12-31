@@ -1,0 +1,20 @@
+# Worker service (NestJS, background job processors) — build from the
+# monorepo root:
+#   docker build -f Dockerfile.worker -t sunaidi-worker .
+# On Railway: set the service's Dockerfile path to "Dockerfile.worker".
+# This service has no HTTP port — it only consumes BullMQ queues.
+FROM node:22-slim
+
+RUN apt-get update && apt-get install -y openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN corepack enable
+WORKDIR /app
+
+ENV DATABASE_URL="postgresql://build:build@localhost:5432/build"
+ENV DIRECT_URL="postgresql://build:build@localhost:5432/build"
+
+COPY . .
+RUN pnpm install --frozen-lockfile
+RUN pnpm turbo run build --filter=@sunaidi/worker...
+
+ENV NODE_ENV=production
+CMD ["node", "apps/worker/dist/main.js"]
