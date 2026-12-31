@@ -10,18 +10,25 @@ import {
   type MessageView,
   type UserRow,
 } from "@/lib/api";
-import { NavLinks } from "@/components/nav-links";
+import { PageShell } from "@/components/page-shell";
 
 function StatusPill({ status }: { status: ConversationStatus }) {
   const color =
     status === "OPEN"
-      ? "bg-green-100 text-green-700"
+      ? "bg-brand-soft text-brand-strong"
       : status === "PENDING"
-        ? "bg-amber-100 text-amber-700"
-        : "bg-gray-200 text-gray-600";
+        ? "bg-amber-soft text-amber-ink"
+        : "bg-gray-100 text-gray-600";
   return (
-    <span className={`rounded px-1.5 py-0.5 text-xs ${color}`}>{status.toLowerCase()}</span>
+    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${color}`}>
+      {status.toLowerCase()}
+    </span>
   );
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "·";
 }
 
 function formatTime(iso: string | null): string {
@@ -38,11 +45,11 @@ function formatTime(iso: string | null): string {
 function ConsentPill({ consent }: { consent: string }) {
   const color =
     consent === "Opted-in"
-      ? "bg-green-100 text-green-700"
+      ? "bg-brand-soft text-brand-strong"
       : consent === "Opted-out"
-        ? "bg-red-100 text-red-700"
-        : "bg-amber-100 text-amber-700";
-  return <span className={`rounded px-1.5 py-0.5 ${color}`}>{consent}</span>;
+        ? "bg-rose-soft text-rose"
+        : "bg-amber-soft text-amber-ink";
+  return <span className={`rounded-full px-2 py-0.5 font-semibold ${color}`}>{consent}</span>;
 }
 
 export default function InboxPage() {
@@ -135,12 +142,12 @@ export default function InboxPage() {
   );
 
   return (
-    <div className="flex h-screen flex-col">
-      <header className="flex items-center gap-4 border-b bg-brand px-4 py-3 text-white">
-        <h1 className="text-lg font-semibold">Sunaidi WhatsApp</h1>
-        <NavLinks />
+    <PageShell
+      title="Inbox"
+      fullBleed
+      actions={
         <select
-          className="rounded bg-brand-dark px-2 py-1 text-sm"
+          className="rounded border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium shadow-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-ring"
           value={eventId ?? ""}
           onChange={(e) => {
             setEventId(e.target.value || undefined);
@@ -154,71 +161,90 @@ export default function InboxPage() {
             </option>
           ))}
         </select>
-      </header>
+      }
+    >
+      <div className="flex h-full flex-col">
+        {error && (
+          <div className="border-b border-rose/20 bg-rose-soft px-6 py-2 text-sm text-rose">{error}</div>
+        )}
 
-      {error && (
-        <div className="bg-red-50 px-4 py-2 text-sm text-red-700">{error}</div>
-      )}
-
-      <div className="flex min-h-0 flex-1">
-        {/* Conversation list */}
-        <aside className="w-80 overflow-y-auto border-r bg-white">
-          {conversations.length === 0 && (
-            <p className="p-4 text-sm text-gray-500">No conversations yet.</p>
-          )}
-          <ul>
-            {conversations.map((c) => (
-              <li key={c.id}>
-                <button
-                  onClick={() => setActiveId(c.id)}
-                  className={`flex w-full flex-col border-b px-4 py-3 text-left hover:bg-gray-50 ${
-                    c.id === activeId ? "bg-gray-100" : ""
-                  }`}
-                >
-                  <span className="flex items-center justify-between">
-                    <span className="font-medium">
-                      {c.contact.name ?? c.contact.waId}
-                    </span>
-                    <span className="text-xs text-gray-400">
-                      {formatTime(c.lastMessageAt)}
-                    </span>
-                  </span>
-                  <span className="truncate text-sm text-gray-500">
-                    {c.lastMessage?.text ?? `[${c.lastMessage?.type ?? "no messages"}]`}
-                  </span>
-                  {c.contact.visitor && (
-                    <span className="mt-1 flex items-center gap-1 text-xs text-gray-400">
-                      <span className="rounded bg-gray-100 px-1.5 py-0.5">VDMS</span>
-                      <span className="truncate">
-                        {c.contact.visitor.company || c.contact.visitor.name}
+        <div className="flex min-h-0 flex-1 bg-white">
+          {/* Conversation list */}
+          <aside className="w-[320px] shrink-0 overflow-y-auto border-r border-gray-200">
+            {conversations.length === 0 && (
+              <p className="p-5 text-sm text-gray-500">No conversations yet.</p>
+            )}
+            <ul>
+              {conversations.map((c) => {
+                const name = c.contact.name ?? c.contact.waId;
+                return (
+                  <li key={c.id}>
+                    <button
+                      onClick={() => setActiveId(c.id)}
+                      className={`flex w-full gap-3 border-b border-gray-200 px-4 py-3 text-left transition-colors hover:bg-gray-50 ${
+                        c.id === activeId ? "bg-brand-soft hover:bg-brand-soft" : ""
+                      }`}
+                    >
+                      <span className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-xl bg-brand text-[13px] font-bold text-white">
+                        {initials(name)}
                       </span>
-                      <ConsentPill consent={c.contact.visitor.consent} />
-                    </span>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </aside>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-baseline justify-between gap-2">
+                          <span className="truncate text-[13.5px] font-semibold text-gray-800">{name}</span>
+                          <span className="shrink-0 text-[11px] text-gray-500">
+                            {formatTime(c.lastMessageAt)}
+                          </span>
+                        </span>
+                        <span className="mt-0.5 block truncate text-[12.5px] text-gray-600">
+                          {c.lastMessage?.text ?? `[${c.lastMessage?.type ?? "no messages"}]`}
+                        </span>
+                        {c.contact.visitor && (
+                          <span className="mt-1 flex items-center gap-1.5 text-[11px] text-gray-500">
+                            <span className="truncate">
+                              {c.contact.visitor.company || c.contact.visitor.name}
+                            </span>
+                            <ConsentPill consent={c.contact.visitor.consent} />
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </aside>
 
-        {/* Message thread */}
-        <main className="flex min-w-0 flex-1 flex-col bg-gray-50">
-          {active ? (
-            <>
-              <div className="border-b bg-white px-4 py-3">
-                <div className="flex items-start justify-between gap-3">
+          {/* Message thread */}
+          <main className="flex min-w-0 flex-1 flex-col">
+            {active ? (
+              <>
+                <div className="flex items-start gap-3 border-b border-gray-200 px-5 py-3">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand text-sm font-bold text-white">
+                    {initials(active.contact.name ?? active.contact.waId)}
+                  </span>
                   <div className="min-w-0">
-                    <p className="flex items-center gap-2 font-medium">
+                    <p className="flex items-center gap-2 font-semibold text-gray-800">
                       {active.contact.name ?? active.contact.waId}
                       <StatusPill status={active.status} />
                     </p>
-                    <p className="text-xs text-gray-500">{active.contact.waId}</p>
+                    <p className="num text-xs text-gray-500">{active.contact.waId}</p>
+                    {active.contact.visitor && (
+                      <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-gray-500">
+                        <span>
+                          {active.contact.visitor.name}
+                          {active.contact.visitor.company
+                            ? ` · ${active.contact.visitor.company}`
+                            : ""}
+                        </span>
+                        <ConsentPill consent={active.contact.visitor.consent} />
+                      </p>
+                    )}
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="ml-auto flex shrink-0 items-center gap-2">
                     <select
                       value={active.assignee?.id ?? ""}
                       onChange={(e) => void assign(e.target.value || null)}
-                      className="rounded border px-2 py-1 text-xs"
+                      className="rounded border border-gray-200 bg-white px-2 py-1.5 text-xs shadow-sm focus:border-brand focus:outline-none"
                       title="Assign to agent"
                     >
                       <option value="">Unassigned</option>
@@ -231,128 +257,124 @@ export default function InboxPage() {
                     {active.status === "RESOLVED" ? (
                       <button
                         onClick={() => void changeStatus("OPEN")}
-                        className="rounded border px-3 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                        className="rounded border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-50"
                       >
                         Reopen
                       </button>
                     ) : (
                       <button
                         onClick={() => void changeStatus("RESOLVED")}
-                        className="rounded bg-gray-800 px-3 py-1 text-xs font-medium text-white hover:bg-gray-700"
+                        className="rounded bg-gray-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-gray-700"
                       >
                         Resolve
                       </button>
                     )}
                   </div>
                 </div>
-                {active.contact.visitor && (
-                  <p className="mt-1 flex items-center gap-2 text-xs text-gray-500">
-                    <span className="rounded bg-gray-100 px-1.5 py-0.5">VDMS visitor</span>
-                    <span>
-                      {active.contact.visitor.name}
-                      {active.contact.visitor.company
-                        ? ` · ${active.contact.visitor.company}`
-                        : ""}
-                    </span>
-                    <ConsentPill consent={active.contact.visitor.consent} />
-                  </p>
-                )}
-              </div>
-              <div className="flex-1 space-y-2 overflow-y-auto p-4">
-                {messages.map((m) => (
-                  <div
-                    key={m.id}
-                    className={`flex ${
-                      m.direction === "OUTBOUND" ? "justify-end" : "justify-start"
-                    }`}
-                  >
+
+                <div
+                  className="flex flex-1 flex-col gap-2.5 overflow-y-auto p-6"
+                  style={{
+                    backgroundImage:
+                      "radial-gradient(oklch(0.56 0.088 178 / 0.045) 1px, transparent 1px)",
+                    backgroundSize: "22px 22px",
+                  }}
+                >
+                  {messages.map((m) => (
                     <div
-                      className={`max-w-[70%] rounded-lg px-3 py-2 text-sm shadow-sm ${
-                        m.direction === "OUTBOUND"
-                          ? "bg-brand text-white"
-                          : "bg-white text-gray-900"
-                      }`}
+                      key={m.id}
+                      className={`flex ${m.direction === "OUTBOUND" ? "justify-end" : "justify-start"}`}
                     >
-                      <p className="whitespace-pre-wrap">
-                        {m.text ?? `[${m.type}]`}
-                      </p>
-                      <p
-                        className={`mt-1 text-right text-[10px] ${
-                          m.direction === "OUTBOUND" ? "text-white/70" : "text-gray-400"
+                      <div
+                        className={`max-w-[64%] rounded-2xl px-3.5 py-2 text-[13.5px] shadow-sm ${
+                          m.direction === "OUTBOUND"
+                            ? "rounded-br-sm bg-brand-soft text-gray-800"
+                            : "rounded-bl-sm border border-gray-200 bg-white text-gray-800"
                         }`}
                       >
-                        {formatTime(m.createdAt)}
-                        {m.direction === "OUTBOUND" ? ` · ${m.status.toLowerCase()}` : ""}
-                      </p>
+                        <p className="whitespace-pre-wrap leading-relaxed">{m.text ?? `[${m.type}]`}</p>
+                        <p className="mt-1 text-right text-[10px] text-gray-500">
+                          {formatTime(m.createdAt)}
+                          {m.direction === "OUTBOUND" ? ` · ${m.status.toLowerCase()}` : ""}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-              <form
-                className="flex items-end gap-2 border-t bg-white p-3"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void sendReply();
-                }}
-              >
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setShowCanned((v) => !v)}
-                    disabled={canned.length === 0}
-                    title="Insert canned reply"
-                    className="rounded border px-2 py-2 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-40"
-                  >
-                    💬
-                  </button>
-                  {showCanned && (
-                    <div className="absolute bottom-11 left-0 z-10 max-h-64 w-72 overflow-auto rounded-lg border bg-white p-1 shadow-lg">
-                      {canned.map((c) => (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => {
-                            setDraft((d) => (d ? `${d}\n${c.body}` : c.body));
-                            setShowCanned(false);
-                          }}
-                          className="block w-full rounded px-2 py-1.5 text-left hover:bg-gray-50"
-                        >
-                          <span className="block text-sm font-medium">{c.title}</span>
-                          <span className="block truncate text-xs text-gray-500">{c.body}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                  ))}
                 </div>
-                <textarea
-                  className="min-h-[40px] flex-1 resize-none rounded border px-3 py-2 text-sm focus:border-brand focus:outline-none"
-                  rows={1}
-                  placeholder="Type a reply…"
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      void sendReply();
-                    }
+
+                <form
+                  className="flex items-end gap-2 border-t border-gray-200 bg-white p-3.5"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void sendReply();
                   }}
-                />
-                <button
-                  type="submit"
-                  disabled={sending || draft.trim().length === 0}
-                  className="rounded bg-brand px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
                 >
-                  {sending ? "Sending…" : "Send"}
-                </button>
-              </form>
-            </>
-          ) : (
-            <div className="flex flex-1 items-center justify-center text-gray-400">
-              Select a conversation
-            </div>
-          )}
-        </main>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setShowCanned((v) => !v)}
+                      disabled={canned.length === 0}
+                      title="Insert canned reply"
+                      className="grid h-10 w-10 place-items-center rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40"
+                    >
+                      💬
+                    </button>
+                    {showCanned && (
+                      <div className="absolute bottom-12 left-0 z-10 max-h-64 w-72 overflow-auto rounded-lg border border-gray-200 bg-white p-1 shadow-pop">
+                        {canned.map((c) => (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => {
+                              setDraft((d) => (d ? `${d}\n${c.body}` : c.body));
+                              setShowCanned(false);
+                            }}
+                            className="block w-full rounded px-2 py-1.5 text-left hover:bg-gray-50"
+                          >
+                            <span className="block text-sm font-semibold">{c.title}</span>
+                            <span className="block truncate text-xs text-gray-500">{c.body}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <textarea
+                    className="min-h-[40px] flex-1 resize-none rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-ring"
+                    rows={1}
+                    placeholder="Type a reply…"
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        void sendReply();
+                      }
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    disabled={sending || draft.trim().length === 0}
+                    className="grid h-10 w-10 place-items-center rounded-xl bg-brand text-white transition-colors hover:bg-brand-strong disabled:opacity-40"
+                    title="Send"
+                  >
+                    {sending ? (
+                      <span className="text-[10px]">…</span>
+                    ) : (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" />
+                      </svg>
+                    )}
+                  </button>
+                </form>
+              </>
+            ) : (
+              <div className="flex flex-1 items-center justify-center text-sm text-gray-500">
+                Select a conversation
+              </div>
+            )}
+          </main>
+        </div>
       </div>
-    </div>
+    </PageShell>
   );
 }
