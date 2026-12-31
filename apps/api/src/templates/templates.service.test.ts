@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { PrismaClient } from "@sunaidi/db";
 import { TemplatesService } from "./templates.service";
 
-function serviceWith(template: unknown, phone: unknown = null): TemplatesService {
+function serviceWith(template: unknown, phone: unknown = null, appId = ""): TemplatesService {
   const prisma = {
     messageTemplate: {
       findUnique: async () => template,
@@ -15,7 +15,10 @@ function serviceWith(template: unknown, phone: unknown = null): TemplatesService
     },
     phoneNumber: { findUnique: async () => phone },
   } as unknown as PrismaClient;
-  return new TemplatesService(prisma);
+  const config = { get: () => appId } as unknown as ConstructorParameters<
+    typeof TemplatesService
+  >[1];
+  return new TemplatesService(prisma, config);
 }
 
 describe("TemplatesService.submit", () => {
@@ -56,5 +59,25 @@ describe("TemplatesService.submit", () => {
   it("rejects an unknown template", async () => {
     const svc = serviceWith(null);
     await assert.rejects(() => svc.submit("missing"), /Template not found/);
+  });
+
+  it("rejects a media-header template when WHATSAPP_APP_ID is unset", async () => {
+    const svc = serviceWith(
+      {
+        id: "t1",
+        status: "DRAFT",
+        eventId: "e1",
+        components: [
+          { type: "HEADER", format: "IMAGE", example: { header_url: ["https://x/img.jpg"] } },
+          { type: "BODY", text: "hi" },
+        ],
+        name: "promo",
+        language: "en",
+        category: "MARKETING",
+      },
+      { wabaId: "w1", accessToken: "tok", graphApiVersion: "v23.0" },
+      "", // no app id
+    );
+    await assert.rejects(() => svc.submit("t1"), /WHATSAPP_APP_ID/);
   });
 });

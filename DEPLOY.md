@@ -34,6 +34,7 @@ WHATSAPP_GRAPH_API_VERSION=v23.0
 WHATSAPP_ACCESS_TOKEN=<from Meta, later>
 WHATSAPP_WEBHOOK_VERIFY_TOKEN=<you choose, used when subscribing the webhook>
 WHATSAPP_APP_SECRET=<from Meta, later>
+WHATSAPP_APP_ID=<from Meta, later — only for media-header templates>
 ```
 
 ### worker (Railway)
