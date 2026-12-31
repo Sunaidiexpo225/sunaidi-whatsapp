@@ -11,9 +11,13 @@ async function bootstrap(): Promise<void> {
   app.enableCors({ origin: true });
 
   const config = app.get(ConfigService<Env, true>);
-  const port = config.get("API_PORT", { infer: true });
+  // Render/Railway/Fly inject the port to bind as PORT and route external
+  // traffic to it; honour that first so the platform's gateway can reach us
+  // (binding a different port shows up as a 502). Fall back to API_PORT locally.
+  const port = process.env.PORT ? Number(process.env.PORT) : config.get("API_PORT", { infer: true });
 
-  await app.listen(port);
+  // Bind all interfaces, not just localhost, so the platform can route to it.
+  await app.listen(port, "0.0.0.0");
   Logger.log(`API listening on port ${port}`, "Bootstrap");
 }
 
