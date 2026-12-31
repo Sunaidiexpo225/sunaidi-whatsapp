@@ -22,9 +22,11 @@ describe("StatsService.getDashboard", () => {
             ? [countRow({ status: "SENT" }, 4), countRow({ status: "DELIVERED" }, 5), countRow({ status: "READ" }, 1)]
             : [countRow({ phoneNumberId: "p1" }, 9)],
         count: async () => 7,
+        findMany: async () => [],
       },
       campaign: {
         groupBy: async () => [countRow({ status: "SENDING" }, 1), countRow({ status: "COMPLETED" }, 2)],
+        findMany: async () => [],
       },
       campaignRecipient: {
         groupBy: async () => [countRow({ status: "SENT" }, 10), countRow({ status: "FAILED" }, 2)],
@@ -35,6 +37,7 @@ describe("StatsService.getDashboard", () => {
           { id: "p1", displayPhone: "+966500000000", displayName: "Expo", event: { name: "Franchise Expo" } },
         ],
       },
+      messageTemplate: { findMany: async () => [] },
     } as unknown as PrismaClient;
 
     const result = await new StatsService(prisma).getDashboard();

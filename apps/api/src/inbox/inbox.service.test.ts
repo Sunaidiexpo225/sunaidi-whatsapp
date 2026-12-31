@@ -18,7 +18,8 @@ describe("InboxService.listConversations", () => {
         id: "conv1",
         status: "OPEN",
         lastMessageAt: new Date("2026-11-08T06:00:00Z"),
-        contact: { id: "c1", name: "Dana", waId: "966511111111" },
+        lastInboundAt: new Date("2026-11-08T06:00:00Z"),
+        contact: { id: "c1", name: "Dana", waId: "966511111111", tags: [] },
         messages: [
           {
             type: "text",
@@ -42,7 +43,8 @@ describe("InboxService.listConversations", () => {
         id: "conv2",
         status: "OPEN",
         lastMessageAt: null,
-        contact: { id: "c2", name: null, waId: "966522222222" },
+        lastInboundAt: null,
+        contact: { id: "c2", name: null, waId: "966522222222", tags: [] },
         messages: [{ type: "image", content: {}, direction: "INBOUND", createdAt: new Date() }],
       },
     ]);

@@ -17,6 +17,8 @@ export interface DashboardSummary {
     read: number;
     failed: number;
     inbound: number;
+    // Outbound count per day, oldest → newest (7 buckets), for the sparkline.
+    daily: number[];
   };
   campaigns: {
     total: number;
@@ -34,6 +36,23 @@ export interface DashboardSummary {
     displayName: string | null;
     openConversations: number;
     sent7d: number;
+  }[];
+  // Most recent campaigns, newest first, with per-campaign delivery progress.
+  recentCampaigns: {
+    id: string;
+    name: string;
+    eventName: string;
+    status: string;
+    scheduledAt: string | null;
+    delivered: number;
+    total: number;
+  }[];
+  // A merged activity feed of the latest real events across the platform.
+  recentActivity: {
+    kind: "campaign" | "reply" | "template";
+    title: string;
+    detail: string;
+    at: string;
   }[];
 }
 
@@ -70,6 +89,16 @@ export class StatsService {
   private async computeDashboard(): Promise<DashboardSummary> {
     const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
+    // Seven day-boundaries (local midnight), oldest → newest, for the sparkline.
+    const dayStarts: Date[] = [];
+    {
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      for (let i = 6; i >= 0; i--) {
+        dayStarts.push(new Date(d.getTime() - i * 24 * 60 * 60 * 1000));
+      }
+    }
+
     const [
       convByStatus,
       outByStatus,
@@ -80,6 +109,10 @@ export class StatsService {
       phones,
       openConvByPhone,
       sentByPhone,
+      dailyCounts,
+      recentCampaignRows,
+      recentInbound,
+      recentTemplates,
     ] = await Promise.all([
       this.prisma.conversation.groupBy({ by: ["status"], _count: { _all: true } }),
       this.prisma.message.groupBy({
@@ -111,7 +144,110 @@ export class StatsService {
         where: { direction: "OUTBOUND", createdAt: { gte: since } },
         _count: { _all: true },
       }),
+      // Outbound volume per day for the sparkline (7 small, indexed counts).
+      Promise.all(
+        dayStarts.map((start, i) => {
+          const end =
+            i < dayStarts.length - 1
+              ? dayStarts[i + 1]
+              : new Date(start.getTime() + 24 * 60 * 60 * 1000);
+          return this.prisma.message.count({
+            where: { direction: "OUTBOUND", createdAt: { gte: start, lt: end } },
+          });
+        }),
+      ),
+      // Latest campaigns with their event name, for the "Recent campaigns" panel.
+      this.prisma.campaign.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 5,
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          scheduledAt: true,
+          startedAt: true,
+          completedAt: true,
+          event: { select: { name: true } },
+        },
+      }),
+      // Latest inbound replies, for the activity feed.
+      this.prisma.message.findMany({
+        where: { direction: "INBOUND" },
+        orderBy: { createdAt: "desc" },
+        take: 5,
+        select: {
+          createdAt: true,
+          contact: { select: { name: true, waId: true } },
+          phoneNumber: { select: { event: { select: { name: true } } } },
+        },
+      }),
+      // Latest template status changes, for the activity feed.
+      this.prisma.messageTemplate.findMany({
+        orderBy: { updatedAt: "desc" },
+        take: 5,
+        select: { name: true, status: true, updatedAt: true },
+      }),
     ]);
+
+    // Per-campaign delivery progress for just the recent campaigns shown.
+    const recentIds = recentCampaignRows.map((c) => c.id);
+    const recipByCampaign = recentIds.length
+      ? await this.prisma.campaignRecipient.groupBy({
+          by: ["campaignId", "status"],
+          where: { campaignId: { in: recentIds } },
+          _count: { _all: true },
+        })
+      : [];
+    const deliveredByCampaign: Record<string, number> = {};
+    const totalByCampaign: Record<string, number> = {};
+    for (const row of recipByCampaign) {
+      const n = row._count._all;
+      totalByCampaign[row.campaignId] = (totalByCampaign[row.campaignId] ?? 0) + n;
+      if (row.status === "SENT" || row.status === "DELIVERED" || row.status === "READ") {
+        deliveredByCampaign[row.campaignId] = (deliveredByCampaign[row.campaignId] ?? 0) + n;
+      }
+    }
+
+    const recentCampaigns = recentCampaignRows.map((c) => ({
+      id: c.id,
+      name: c.name,
+      eventName: c.event?.name ?? "—",
+      status: c.status,
+      scheduledAt: c.scheduledAt ? c.scheduledAt.toISOString() : null,
+      delivered: deliveredByCampaign[c.id] ?? 0,
+      total: totalByCampaign[c.id] ?? 0,
+    }));
+
+    // Merge the three real event sources into one time-ordered activity feed.
+    const activity: DashboardSummary["recentActivity"] = [
+      ...recentCampaignRows
+        .filter((c) => c.status === "COMPLETED" || c.status === "SENDING")
+        .map((c) => ({
+          kind: "campaign" as const,
+          title: c.name,
+          detail:
+            c.status === "COMPLETED"
+              ? `Finished sending · ${c.event?.name ?? "—"}`
+              : `Sending now · ${c.event?.name ?? "—"}`,
+          at: (c.completedAt ?? c.startedAt ?? c.scheduledAt ?? new Date()).toISOString(),
+        })),
+      ...recentInbound.map((m) => ({
+        kind: "reply" as const,
+        title: m.contact?.name ?? m.contact?.waId ?? "A contact",
+        detail: `Replied · ${m.phoneNumber?.event?.name ?? "—"}`,
+        at: m.createdAt.toISOString(),
+      })),
+      ...recentTemplates
+        .filter((t) => t.status === "APPROVED" || t.status === "REJECTED")
+        .map((t) => ({
+          kind: "template" as const,
+          title: t.name,
+          detail: t.status === "APPROVED" ? "Approved by Meta" : "Rejected by Meta",
+          at: t.updatedAt.toISOString(),
+        })),
+    ]
+      .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
+      .slice(0, 6);
 
     const conv = sumByKey(convByStatus, "status");
     const out = sumByKey(outByStatus, "status");
@@ -134,6 +270,7 @@ export class StatsService {
         read: out.READ ?? 0,
         failed: out.FAILED ?? 0,
         inbound,
+        daily: dailyCounts,
       },
       campaigns: {
         total: total(camp),
@@ -154,6 +291,8 @@ export class StatsService {
           sent7d: sentByPhoneMap[p.id] ?? 0,
         }))
         .sort((a, b) => a.name.localeCompare(b.name)),
+      recentCampaigns,
+      recentActivity: activity,
     };
   }
 }

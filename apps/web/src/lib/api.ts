@@ -22,6 +22,8 @@ export interface ConversationSummary {
   id: string;
   status: ConversationStatus;
   lastMessageAt: string | null;
+  // Last inbound message time; the 24h reply window is measured from this.
+  lastInboundAt: string | null;
   assignee: { id: string; name: string | null; email: string } | null;
   contact: {
     id: string;
@@ -29,6 +31,7 @@ export interface ConversationSummary {
     waId: string;
     // Set when the WhatsApp number matches a VDMS visitor record.
     visitor: { name: string; company: string; consent: string } | null;
+    tags: string[];
   };
   lastMessage: {
     type: string;
@@ -47,6 +50,7 @@ export interface DashboardSummary {
     read: number;
     failed: number;
     inbound: number;
+    daily: number[];
   };
   campaigns: {
     total: number;
@@ -64,6 +68,21 @@ export interface DashboardSummary {
     displayName: string | null;
     openConversations: number;
     sent7d: number;
+  }[];
+  recentCampaigns: {
+    id: string;
+    name: string;
+    eventName: string;
+    status: string;
+    scheduledAt: string | null;
+    delivered: number;
+    total: number;
+  }[];
+  recentActivity: {
+    kind: "campaign" | "reply" | "template";
+    title: string;
+    detail: string;
+    at: string;
   }[];
 }
 

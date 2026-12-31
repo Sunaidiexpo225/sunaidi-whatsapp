@@ -24,8 +24,16 @@ export interface ConversationSummary {
   id: string;
   status: ConversationStatus;
   lastMessageAt: Date | null;
+  // Last inbound message time — the 24h WhatsApp reply window is measured from this.
+  lastInboundAt: Date | null;
   assignee: AssigneeInfo | null;
-  contact: { id: string; name: string | null; waId: string; visitor: VisitorInfo | null };
+  contact: {
+    id: string;
+    name: string | null;
+    waId: string;
+    visitor: VisitorInfo | null;
+    tags: string[];
+  };
   lastMessage: { type: string; text: string | null; direction: string; createdAt: Date } | null;
 }
 
@@ -83,6 +91,7 @@ export class InboxService {
         id: true,
         status: true,
         lastMessageAt: true,
+        lastInboundAt: true,
         assignee: { select: { id: true, name: true, email: true } },
         contact: {
           select: {
@@ -90,6 +99,7 @@ export class InboxService {
             name: true,
             waId: true,
             visitor: { select: { name: true, company: true, consent: true } },
+            tags: { select: { tag: { select: { name: true } } } },
           },
         },
         messages: {
@@ -107,6 +117,7 @@ export class InboxService {
         id: c.id,
         status: c.status,
         lastMessageAt: c.lastMessageAt,
+        lastInboundAt: c.lastInboundAt,
         assignee: c.assignee
           ? { id: c.assignee.id, name: c.assignee.name, email: c.assignee.email }
           : null,
@@ -117,6 +128,7 @@ export class InboxService {
           visitor: visitor
             ? { name: visitor.name, company: visitor.company, consent: String(visitor.consent) }
             : null,
+          tags: c.contact.tags.map((t) => t.tag.name),
         },
         lastMessage: last
           ? {
