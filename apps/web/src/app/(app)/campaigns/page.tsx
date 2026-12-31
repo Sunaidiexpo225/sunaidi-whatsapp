@@ -304,12 +304,19 @@ export default function CampaignsPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             {mode === "subevent" ? (
               <label className="text-sm">
-                <span className={LABEL}>Sending event</span>
+                <span className={LABEL}>Sending to</span>
                 <input
                   className={`${INP} bg-gray-50 text-gray-500`}
                   value={
-                    subEventEventId
-                      ? (subEvents.find((s) => s.eventId === subEventEventId)?.eventName ?? "")
+                    selectedSubEvents.length > 0
+                      ? selectedSubEvents
+                          .map(
+                            (id) =>
+                              subEvents.find((s) => s.subEventId === id)?.subEventName ??
+                              "",
+                          )
+                          .filter(Boolean)
+                          .join(", ")
                       : "— pick sub-events below —"
                   }
                   readOnly
