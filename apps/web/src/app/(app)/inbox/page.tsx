@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   api,
   type CannedReplyRow,
@@ -10,8 +10,11 @@ import {
   type MessageView,
   type UserRow,
 } from "@/lib/api";
+import { createClient } from "@/lib/supabase/client";
 import { PageShell } from "@/components/page-shell";
 import { ListSkeleton } from "@/components/skeleton";
+
+type ChipFilter = "ALL" | "UNASSIGNED" | "MINE";
 
 function StatusPill({ status }: { status: ConversationStatus }) {
   const color =
@@ -32,6 +35,20 @@ function initials(name: string): string {
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "·";
 }
 
+// Stable avatar tint derived from the name, cycling the brand accents.
+const AVATAR_TINTS = [
+  "oklch(0.58 0.09 178)",
+  "oklch(0.62 0.17 18)",
+  "oklch(0.74 0.135 62)",
+  "oklch(0.58 0.12 290)",
+  "oklch(0.5 0.06 200)",
+];
+function avatarColor(name: string): string {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+  return AVATAR_TINTS[h % AVATAR_TINTS.length] ?? "oklch(0.58 0.09 178)";
+}
+
 function formatTime(iso: string | null): string {
   if (!iso) return "";
   const d = new Date(iso);
@@ -41,6 +58,17 @@ function formatTime(iso: string | null): string {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+// Remaining time in the 24h WhatsApp customer-service window.
+function sessionWindow(lastInboundAt: string | null): { label: string; open: boolean } | null {
+  if (!lastInboundAt) return null;
+  const end = new Date(lastInboundAt).getTime() + 24 * 60 * 60 * 1000;
+  const ms = end - Date.now();
+  if (ms <= 0) return { label: "Session closed", open: false };
+  const h = Math.floor(ms / 3_600_000);
+  const m = Math.floor((ms % 3_600_000) / 60_000);
+  return { label: `◷ ${h}h ${m}m session left`, open: true };
 }
 
 function ConsentPill({ consent }: { consent: string }) {
@@ -66,11 +94,17 @@ export default function InboxPage() {
   const [canned, setCanned] = useState<CannedReplyRow[]>([]);
   const [showCanned, setShowCanned] = useState(false);
   const [loadingConvos, setLoadingConvos] = useState(true);
+  const [chip, setChip] = useState<ChipFilter>("ALL");
+  const [myEmail, setMyEmail] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     api.listEvents().then(setEvents).catch((e) => setError(String(e)));
     api.listUsers().then(setUsers).catch(() => {});
     api.listCannedReplies().then(setCanned).catch(() => {});
+    createClient()
+      .auth.getUser()
+      .then(({ data }) => setMyEmail(data.user?.email ?? undefined))
+      .catch(() => {});
   }, []);
 
   const loadConversations = useCallback(() => {
@@ -106,7 +140,16 @@ export default function InboxPage() {
     };
   }, [activeId]);
 
+  const filtered = useMemo(() => {
+    if (chip === "UNASSIGNED") return conversations.filter((c) => !c.assignee);
+    if (chip === "MINE")
+      return conversations.filter((c) => myEmail && c.assignee?.email === myEmail);
+    return conversations;
+  }, [conversations, chip, myEmail]);
+
   const active = conversations.find((c) => c.id === activeId);
+  const session = active ? sessionWindow(active.lastInboundAt) : null;
+  const visitor = active?.contact.visitor ?? null;
 
   const sendReply = useCallback(async () => {
     const text = draft.trim();
@@ -194,6 +237,12 @@ export default function InboxPage() {
     [activeId, loadConversations],
   );
 
+  const chips: { key: ChipFilter; label: string }[] = [
+    { key: "ALL", label: "All" },
+    { key: "UNASSIGNED", label: "Unassigned" },
+    { key: "MINE", label: "Mine" },
+  ];
+
   return (
     <PageShell
       title="Inbox"
@@ -224,57 +273,82 @@ export default function InboxPage() {
 
         <div className="flex min-h-0 flex-1 bg-white">
           {/* Conversation list */}
-          <aside className="w-[320px] shrink-0 overflow-y-auto border-r border-gray-200">
-            {loadingConvos && <ListSkeleton rows={7} />}
-            {!loadingConvos && conversations.length === 0 && (
-              <p className="p-5 text-sm text-gray-500">No conversations yet.</p>
-            )}
-            <ul>
-              {conversations.map((c) => {
-                const name = c.contact.name ?? c.contact.waId;
-                return (
-                  <li key={c.id}>
-                    <button
-                      onClick={() => setActiveId(c.id)}
-                      className={`flex w-full gap-3 border-b border-gray-200 px-4 py-3 text-left transition-colors hover:bg-gray-50 ${
-                        c.id === activeId ? "bg-brand-soft hover:bg-brand-soft" : ""
-                      }`}
-                    >
-                      <span className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-xl bg-brand text-[13px] font-bold text-white">
-                        {initials(name)}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-baseline justify-between gap-2">
-                          <span className="truncate text-[13.5px] font-semibold text-gray-800">{name}</span>
-                          <span className="shrink-0 text-[11px] text-gray-500">
-                            {formatTime(c.lastMessageAt)}
-                          </span>
+          <aside className="flex w-[300px] shrink-0 flex-col border-r border-gray-200">
+            <div className="flex gap-1.5 border-b border-gray-200 px-4 py-3">
+              {chips.map((c) => (
+                <button
+                  key={c.key}
+                  onClick={() => setChip(c.key)}
+                  className={`rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${
+                    chip === c.key
+                      ? "bg-brand text-white"
+                      : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                  }`}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {loadingConvos && <ListSkeleton rows={7} />}
+              {!loadingConvos && filtered.length === 0 && (
+                <p className="p-5 text-sm text-gray-500">
+                  {conversations.length === 0 ? "No conversations yet." : "None match this filter."}
+                </p>
+              )}
+              <ul>
+                {filtered.map((c) => {
+                  const name = c.contact.name ?? c.contact.waId;
+                  return (
+                    <li key={c.id}>
+                      <button
+                        onClick={() => setActiveId(c.id)}
+                        className={`flex w-full gap-3 border-b border-gray-200 px-4 py-3 text-left transition-colors hover:bg-gray-50 ${
+                          c.id === activeId ? "bg-brand-soft hover:bg-brand-soft" : ""
+                        }`}
+                      >
+                        <span
+                          className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-xl text-[13px] font-bold text-white"
+                          style={{ background: avatarColor(name) }}
+                        >
+                          {initials(name)}
                         </span>
-                        <span className="mt-0.5 block truncate text-[12.5px] text-gray-600">
-                          {c.lastMessage?.text ?? `[${c.lastMessage?.type ?? "no messages"}]`}
-                        </span>
-                        {c.contact.visitor && (
-                          <span className="mt-1 flex items-center gap-1.5 text-[11px] text-gray-500">
-                            <span className="truncate">
-                              {c.contact.visitor.company || c.contact.visitor.name}
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-baseline justify-between gap-2">
+                            <span className="truncate text-[13.5px] font-semibold text-gray-800">{name}</span>
+                            <span className="shrink-0 text-[11px] text-gray-500">
+                              {formatTime(c.lastMessageAt)}
                             </span>
-                            <ConsentPill consent={c.contact.visitor.consent} />
                           </span>
-                        )}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+                          <span className="mt-0.5 block truncate text-[12.5px] text-gray-600">
+                            {c.lastMessage?.text ?? `[${c.lastMessage?.type ?? "no messages"}]`}
+                          </span>
+                          {c.contact.visitor && (
+                            <span className="mt-1 flex items-center gap-1.5 text-[11px] text-gray-500">
+                              <span className="truncate">
+                                {c.contact.visitor.company || c.contact.visitor.name}
+                              </span>
+                              <ConsentPill consent={c.contact.visitor.consent} />
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           </aside>
 
           {/* Message thread */}
           <main className="flex min-w-0 flex-1 flex-col">
             {active ? (
               <>
-                <div className="flex items-start gap-3 border-b border-gray-200 px-5 py-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand text-sm font-bold text-white">
+                <div className="flex items-center gap-3 border-b border-gray-200 px-5 py-3">
+                  <span
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-sm font-bold text-white"
+                    style={{ background: avatarColor(active.contact.name ?? active.contact.waId) }}
+                  >
                     {initials(active.contact.name ?? active.contact.waId)}
                   </span>
                   <div className="min-w-0">
@@ -283,48 +357,16 @@ export default function InboxPage() {
                       <StatusPill status={active.status} />
                     </p>
                     <p className="num text-xs text-gray-500">{active.contact.waId}</p>
-                    {active.contact.visitor && (
-                      <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-gray-500">
-                        <span>
-                          {active.contact.visitor.name}
-                          {active.contact.visitor.company
-                            ? ` · ${active.contact.visitor.company}`
-                            : ""}
-                        </span>
-                        <ConsentPill consent={active.contact.visitor.consent} />
-                      </p>
-                    )}
                   </div>
-                  <div className="ml-auto flex shrink-0 items-center gap-2">
-                    <select
-                      value={active.assignee?.id ?? ""}
-                      onChange={(e) => void assign(e.target.value || null)}
-                      className="rounded border border-gray-200 bg-white px-2 py-1.5 text-xs shadow-sm focus:border-brand focus:outline-none"
-                      title="Assign to agent"
+                  {session && (
+                    <span
+                      className={`ml-auto shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${
+                        session.open ? "bg-amber-soft text-amber-ink" : "bg-gray-100 text-gray-500"
+                      }`}
                     >
-                      <option value="">Unassigned</option>
-                      {users.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.name ?? u.email}
-                        </option>
-                      ))}
-                    </select>
-                    {active.status === "RESOLVED" ? (
-                      <button
-                        onClick={() => void changeStatus("OPEN")}
-                        className="rounded border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-50"
-                      >
-                        Reopen
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => void changeStatus("RESOLVED")}
-                        className="rounded bg-gray-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-gray-700"
-                      >
-                        Resolve
-                      </button>
-                    )}
-                  </div>
+                      {session.label}
+                    </span>
+                  )}
                 </div>
 
                 <div
@@ -428,6 +470,107 @@ export default function InboxPage() {
               </div>
             )}
           </main>
+
+          {/* Contact context panel */}
+          {active && (
+            <aside className="hidden w-[268px] shrink-0 overflow-y-auto border-l border-gray-200 p-5 xl:block">
+              <span
+                className="mb-3 grid h-14 w-14 place-items-center rounded-2xl text-[19px] font-bold text-white"
+                style={{ background: avatarColor(active.contact.name ?? active.contact.waId) }}
+              >
+                {initials(active.contact.name ?? active.contact.waId)}
+              </span>
+              <h4 className="text-[15px] font-bold text-gray-800">
+                {active.contact.name ?? active.contact.waId}
+              </h4>
+              {visitor && (
+                <p className="mb-3 text-[12.5px] text-gray-500">
+                  {visitor.company || visitor.name}
+                </p>
+              )}
+
+              <div className="border-t border-gray-200 py-2.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                  Assigned to
+                </p>
+                <div className="mt-1">
+                  <select
+                    value={active.assignee?.id ?? ""}
+                    onChange={(e) => void assign(e.target.value || null)}
+                    className="w-full rounded border border-gray-200 bg-white px-2 py-1.5 text-[13px] shadow-sm focus:border-brand focus:outline-none"
+                  >
+                    <option value="">Unassigned</option>
+                    {users.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name ?? u.email}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {visitor && (
+                <div className="border-t border-gray-200 py-2.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                    Consent
+                  </p>
+                  <p className="mt-1 text-[13.5px]">
+                    <ConsentPill consent={visitor.consent} />
+                  </p>
+                </div>
+              )}
+
+              <div className="border-t border-gray-200 py-2.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                  Phone
+                </p>
+                <p className="num mt-1 text-[13.5px] font-medium text-gray-800">
+                  {active.contact.waId}
+                </p>
+              </div>
+
+              {active.contact.tags.length > 0 && (
+                <div className="border-t border-gray-200 py-2.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                    Tags
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {active.contact.tags.map((t) => (
+                      <span
+                        key={t}
+                        className="rounded-md bg-gray-100 px-2 py-0.5 text-[11.5px] font-semibold text-gray-600"
+                      >
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="border-t border-gray-200 py-2.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                  Resolution
+                </p>
+                <div className="mt-1.5">
+                  {active.status === "RESOLVED" ? (
+                    <button
+                      onClick={() => void changeStatus("OPEN")}
+                      className="w-full rounded border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-50"
+                    >
+                      Reopen conversation
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => void changeStatus("RESOLVED")}
+                      className="w-full rounded bg-gray-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-gray-700"
+                    >
+                      Mark resolved
+                    </button>
+                  )}
+                </div>
+              </div>
+            </aside>
+          )}
         </div>
       </div>
     </PageShell>
