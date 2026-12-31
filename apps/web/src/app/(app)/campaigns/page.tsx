@@ -6,6 +6,7 @@ import {
   type CampaignRow,
   type ConsentFilter,
   type EventSummary,
+  type SubEventReach,
   type TagRow,
 } from "@/lib/api";
 import { PageShell } from "@/components/page-shell";
@@ -24,7 +25,7 @@ function StatusPill({ status }: { status: string }) {
   return <span className={`rounded px-2 py-0.5 text-xs ${color}`}>{status}</span>;
 }
 
-type Mode = "list" | "audience";
+type Mode = "list" | "audience" | "subevent";
 
 export default function CampaignsPage() {
   const [rows, setRows] = useState<CampaignRow[]>([]);
@@ -50,6 +51,12 @@ export default function CampaignsPage() {
   const [tagId, setTagId] = useState("");
   const [audienceCount, setAudienceCount] = useState<number | null>(null);
 
+  // sub-event-mode state
+  const [subEvents, setSubEvents] = useState<SubEventReach[]>([]);
+  const [selectedSubEvents, setSelectedSubEvents] = useState<string[]>([]);
+  const [subEventConsent, setSubEventConsent] = useState<"" | ConsentFilter>("OPTED_IN");
+  const [subEventCount, setSubEventCount] = useState<number | null>(null);
+
   const load = useCallback(() => {
     api.listCampaigns().then(setRows).catch((e) => setError(String(e)));
   }, []);
@@ -58,7 +65,36 @@ export default function CampaignsPage() {
     load();
     api.listEvents().then(setEvents).catch(() => {});
     api.listTags().then(setTags).catch(() => {});
+    api.listSubEvents().then(setSubEvents).catch(() => {});
   }, [load]);
+
+  // Derived: the parent event of the selected sub-events (campaign sender).
+  const subEventEventId =
+    selectedSubEvents.length > 0
+      ? (subEvents.find((s) => s.subEventId === selectedSubEvents[0])?.eventId ?? "")
+      : "";
+
+  // Sub-events grouped by their parent event, for the picker.
+  const subEventsByEvent = subEvents.reduce<Record<string, SubEventReach[]>>((acc, s) => {
+    (acc[s.eventName] ??= []).push(s);
+    return acc;
+  }, {});
+
+  function toggleSubEvent(id: string) {
+    setSelectedSubEvents((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  }
+
+  function toggleEventSubEvents(list: SubEventReach[]) {
+    const ids = list.map((s) => s.subEventId);
+    const allSelected = ids.every((id) => selectedSubEvents.includes(id));
+    setSelectedSubEvents((prev) =>
+      allSelected
+        ? prev.filter((x) => !ids.includes(x))
+        : [...new Set([...prev, ...ids])],
+    );
+  }
 
   // Live audience count preview.
   useEffect(() => {
@@ -79,6 +115,29 @@ export default function CampaignsPage() {
     };
   }, [mode, eventId, consent, tagId]);
 
+  // Live sub-event reach preview (de-duped by phone), reads VDMS directly so it
+  // works before any WhatsApp number is connected.
+  useEffect(() => {
+    if (mode !== "subevent" || selectedSubEvents.length === 0) {
+      setSubEventCount(null);
+      return;
+    }
+    let cancelled = false;
+    const t = setTimeout(() => {
+      api
+        .previewSubEvents({
+          subEventIds: selectedSubEvents,
+          consent: subEventConsent || undefined,
+        })
+        .then((r) => !cancelled && setSubEventCount(r.count))
+        .catch(() => !cancelled && setSubEventCount(null));
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [mode, selectedSubEvents, subEventConsent]);
+
   function isoOrUndefined(local: string): string | undefined {
     if (!local) return undefined;
     const d = new Date(local);
@@ -87,14 +146,34 @@ export default function CampaignsPage() {
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
-    if (!eventId || !name || !templateName) {
-      setError("Event, name and template are required");
+    const effectiveEventId = mode === "subevent" ? subEventEventId : eventId;
+    if (!effectiveEventId || !name || !templateName) {
+      setError(
+        mode === "subevent"
+          ? "Select sub-event(s), a name and a template"
+          : "Event, name and template are required",
+      );
       return;
     }
     setBusy(true);
     setError(undefined);
     try {
-      if (mode === "audience") {
+      if (mode === "subevent") {
+        if (selectedSubEvents.length === 0) {
+          setError("Select at least one sub-event");
+          setBusy(false);
+          return;
+        }
+        await api.createCampaignFromSubEvents({
+          eventId: effectiveEventId,
+          subEventIds: selectedSubEvents,
+          name,
+          templateName,
+          templateLanguage: language,
+          consent: subEventConsent || undefined,
+          scheduledAt: isoOrUndefined(scheduledAt),
+        });
+      } else if (mode === "audience") {
         await api.createCampaignFromAudience({
           eventId,
           name,
@@ -129,6 +208,7 @@ export default function CampaignsPage() {
       setTemplateName("");
       setRecipients("");
       setScheduledAt("");
+      setSelectedSubEvents([]);
       load();
     } catch (err) {
       setError(String(err instanceof Error ? err.message : err));
@@ -173,6 +253,13 @@ export default function CampaignsPage() {
             </button>
             <button
               type="button"
+              onClick={() => setMode("subevent")}
+              className={`rounded px-3 py-1 ${mode === "subevent" ? "bg-brand text-white" : "text-gray-600"}`}
+            >
+              Sub-events (VDMS)
+            </button>
+            <button
+              type="button"
               onClick={() => setMode("audience")}
               className={`rounded px-3 py-1 ${mode === "audience" ? "bg-brand text-white" : "text-gray-600"}`}
             >
@@ -181,21 +268,36 @@ export default function CampaignsPage() {
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-sm">
-              <span className="mb-1 block text-gray-600">Event</span>
-              <select
-                className="w-full rounded border px-2 py-1.5"
-                value={eventId}
-                onChange={(e) => setEventId(e.target.value)}
-              >
-                <option value="">Select event…</option>
-                {events.map((ev) => (
-                  <option key={ev.id} value={ev.id}>
-                    {ev.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {mode === "subevent" ? (
+              <label className="text-sm">
+                <span className="mb-1 block text-gray-600">Sending event</span>
+                <input
+                  className="w-full rounded border bg-gray-50 px-2 py-1.5 text-gray-600"
+                  value={
+                    subEventEventId
+                      ? (subEvents.find((s) => s.eventId === subEventEventId)?.eventName ?? "")
+                      : "— pick sub-events below —"
+                  }
+                  readOnly
+                />
+              </label>
+            ) : (
+              <label className="text-sm">
+                <span className="mb-1 block text-gray-600">Event</span>
+                <select
+                  className="w-full rounded border px-2 py-1.5"
+                  value={eventId}
+                  onChange={(e) => setEventId(e.target.value)}
+                >
+                  <option value="">Select event…</option>
+                  {events.map((ev) => (
+                    <option key={ev.id} value={ev.id}>
+                      {ev.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="text-sm">
               <span className="mb-1 block text-gray-600">Campaign name</span>
               <input
@@ -232,6 +334,70 @@ export default function CampaignsPage() {
                 onChange={(e) => setRecipients(e.target.value)}
               />
             </label>
+          ) : mode === "subevent" ? (
+            <div className="space-y-3">
+              <label className="text-sm">
+                <span className="mb-1 block text-gray-600">Consent</span>
+                <select
+                  className="w-full rounded border px-2 py-1.5 sm:w-64"
+                  value={subEventConsent}
+                  onChange={(e) => setSubEventConsent(e.target.value as "" | ConsentFilter)}
+                >
+                  <option value="">Any consent</option>
+                  <option value="OPTED_IN">Opted-in only</option>
+                  <option value="PENDING">Pending</option>
+                  <option value="OPTED_OUT">Opted-out</option>
+                </select>
+              </label>
+              <div className="max-h-64 space-y-3 overflow-y-auto rounded border p-3">
+                {subEvents.length === 0 && (
+                  <p className="text-sm text-gray-500">Loading sub-events…</p>
+                )}
+                {Object.entries(subEventsByEvent).map(([eventName, list]) => (
+                  <div key={eventName}>
+                    <div className="mb-1 flex items-center justify-between">
+                      <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        {eventName}
+                      </span>
+                      <button
+                        type="button"
+                        className="text-xs text-brand"
+                        onClick={() => toggleEventSubEvents(list)}
+                      >
+                        {list.every((s) => selectedSubEvents.includes(s.subEventId))
+                          ? "Clear"
+                          : "Select all"}
+                      </button>
+                    </div>
+                    {list.map((s) => (
+                      <label
+                        key={s.subEventId}
+                        className="flex items-center gap-2 py-0.5 text-sm"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedSubEvents.includes(s.subEventId)}
+                          onChange={() => toggleSubEvent(s.subEventId)}
+                        />
+                        <span className="flex-1">{s.subEventName}</span>
+                        <span className="text-xs text-gray-400">
+                          {s.optedIn.toLocaleString()} opted-in
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                ))}
+              </div>
+              <p className="text-sm text-gray-600">
+                {selectedSubEvents.length === 0
+                  ? "Select one or more sub-events to estimate reach."
+                  : subEventCount === null
+                    ? "Estimating reach…"
+                    : `Reaches ${subEventCount.toLocaleString()} unique recipient${
+                        subEventCount === 1 ? "" : "s"
+                      } (de-duped by phone).`}
+              </p>
+            </div>
           ) : (
             <div className="space-y-2">
               <div className="grid gap-3 sm:grid-cols-2">

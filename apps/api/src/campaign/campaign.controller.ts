@@ -44,6 +44,16 @@ const audienceSchema = z.object({
   scheduledAt: z.string().datetime().optional(),
 });
 
+const subEventsSchema = z.object({
+  eventId: z.string().uuid(),
+  subEventIds: z.array(z.string().uuid()).min(1),
+  name: z.string().trim().min(1),
+  templateName: z.string().trim().min(1),
+  templateLanguage: z.string().trim().min(1),
+  consent: z.nativeEnum(ConsentStatus).optional(),
+  scheduledAt: z.string().datetime().optional(),
+});
+
 const CONSENT_VALUES = Object.values(ConsentStatus) as string[];
 
 @Controller("campaigns")
@@ -70,6 +80,44 @@ export class CampaignController {
       consentFilter = consent as ConsentStatus;
     }
     return this.campaigns.previewAudience(eventId, { consent: consentFilter, tagId });
+  }
+
+  @Get("sub-events")
+  listSubEvents() {
+    return this.campaigns.listSubEvents();
+  }
+
+  @Get("sub-events/preview")
+  previewSubEvents(
+    @Query("subEventIds") subEventIds?: string,
+    @Query("consent") consent?: string,
+  ): Promise<{ count: number }> {
+    const ids = (subEventIds ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (ids.length === 0) return Promise.resolve({ count: 0 });
+    let consentFilter: ConsentStatus | undefined;
+    if (consent) {
+      if (!CONSENT_VALUES.includes(consent)) {
+        throw new BadRequestException(`Invalid consent filter: ${consent}`);
+      }
+      consentFilter = consent as ConsentStatus;
+    }
+    return this.campaigns.previewSubEventAudience(ids, consentFilter);
+  }
+
+  @UseGuards(ApiKeyGuard)
+  @Post("sub-events")
+  createFromSubEvents(@Body() body: unknown): Promise<CreateCampaignResult> {
+    const parsed = subEventsSchema.safeParse(body);
+    if (!parsed.success) {
+      const issues = parsed.error.issues
+        .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`)
+        .join("; ");
+      throw new BadRequestException(`Invalid request: ${issues}`);
+    }
+    return this.campaigns.createFromSubEvents(parsed.data);
   }
 
   @UseGuards(ApiKeyGuard)
