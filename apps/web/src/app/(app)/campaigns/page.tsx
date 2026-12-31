@@ -15,18 +15,35 @@ import { Skeleton, TableSkeleton } from "@/components/skeleton";
 function StatusPill({ status }: { status: string }) {
   const color =
     status === "COMPLETED"
-      ? "bg-green-100 text-green-700"
+      ? "bg-brand-soft text-brand-strong"
       : status === "SENDING"
-        ? "bg-blue-100 text-blue-700"
+        ? "bg-violet-soft text-violet-500"
         : status === "SCHEDULED"
-          ? "bg-indigo-100 text-indigo-700"
+          ? "bg-amber-soft text-amber-ink"
           : status === "CANCELLED"
-            ? "bg-red-100 text-red-700"
+            ? "bg-rose-soft text-rose"
             : "bg-gray-100 text-gray-600";
-  return <span className={`rounded px-2 py-0.5 text-xs ${color}`}>{status}</span>;
+  return (
+    <span className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${color}`}>
+      {status}
+    </span>
+  );
 }
 
+// Shared form-control styles, matching the design system.
+const INP =
+  "w-full rounded border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-ring";
+const LABEL = "mb-1.5 block text-[12.5px] font-semibold text-gray-600";
+
 type Mode = "list" | "audience" | "subevent";
+
+// Template languages offered when sending a campaign. The code must match the
+// language of the approved Meta template (e.g. badge_reminder in en vs ar).
+const LANGUAGES: { code: string; label: string }[] = [
+  { code: "en", label: "English (en)" },
+  { code: "ar", label: "Arabic (ar)" },
+  { code: "en_US", label: "English US (en_US)" },
+];
 
 export default function CampaignsPage() {
   const [rows, setRows] = useState<CampaignRow[]>([]);
@@ -244,46 +261,52 @@ export default function CampaignsPage() {
       actions={
         <button
           onClick={() => setShowForm((v) => !v)}
-          className="rounded bg-brand px-3 py-1.5 text-sm font-medium text-white"
+          className="rounded bg-brand px-3.5 py-1.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-strong"
         >
           {showForm ? "Close" : "New campaign"}
         </button>
       }
     >
-      {error && <div className="mb-4 rounded bg-red-50 px-4 py-2 text-sm text-red-700">{error}</div>}
+      {error && (
+        <div className="mb-4 rounded-md border border-rose/30 bg-rose-soft px-4 py-2.5 text-sm text-rose">
+          {error}
+        </div>
+      )}
 
       {showForm && (
-        <form onSubmit={create} className="mb-6 space-y-3 rounded-lg border bg-white p-4 shadow-sm">
-          <div className="inline-flex rounded border p-0.5 text-sm">
-            <button
-              type="button"
-              onClick={() => setMode("list")}
-              className={`rounded px-3 py-1 ${mode === "list" ? "bg-brand text-white" : "text-gray-600"}`}
-            >
-              Paste list
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode("subevent")}
-              className={`rounded px-3 py-1 ${mode === "subevent" ? "bg-brand text-white" : "text-gray-600"}`}
-            >
-              Sub-events (VDMS)
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode("audience")}
-              className={`rounded px-3 py-1 ${mode === "audience" ? "bg-brand text-white" : "text-gray-600"}`}
-            >
-              Audience
-            </button>
+        <form
+          onSubmit={create}
+          className="mb-6 space-y-4 rounded-md border border-gray-200 bg-white p-6 shadow-sm"
+        >
+          <div className="inline-flex gap-1 rounded border border-gray-200 bg-gray-100 p-1 text-sm">
+            {(
+              [
+                ["list", "Paste list"],
+                ["subevent", "Sub-events (VDMS)"],
+                ["audience", "Audience"],
+              ] as [Mode, string][]
+            ).map(([m, label]) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setMode(m)}
+                className={`rounded px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors ${
+                  mode === m
+                    ? "bg-white text-brand-strong shadow-sm"
+                    : "text-gray-600 hover:text-gray-800"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             {mode === "subevent" ? (
               <label className="text-sm">
-                <span className="mb-1 block text-gray-600">Sending event</span>
+                <span className={LABEL}>Sending event</span>
                 <input
-                  className="w-full rounded border bg-gray-50 px-2 py-1.5 text-gray-600"
+                  className={`${INP} bg-gray-50 text-gray-500`}
                   value={
                     subEventEventId
                       ? (subEvents.find((s) => s.eventId === subEventEventId)?.eventName ?? "")
@@ -294,9 +317,9 @@ export default function CampaignsPage() {
               </label>
             ) : (
               <label className="text-sm">
-                <span className="mb-1 block text-gray-600">Event</span>
+                <span className={LABEL}>Event</span>
                 <select
-                  className="w-full rounded border px-2 py-1.5"
+                  className={INP}
                   value={eventId}
                   onChange={(e) => setEventId(e.target.value)}
                 >
@@ -310,36 +333,45 @@ export default function CampaignsPage() {
               </label>
             )}
             <label className="text-sm">
-              <span className="mb-1 block text-gray-600">Campaign name</span>
+              <span className={LABEL}>Campaign name</span>
               <input
-                className="w-full rounded border px-2 py-1.5"
+                className={INP}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
             </label>
             <label className="text-sm">
-              <span className="mb-1 block text-gray-600">Template name (approved in Meta)</span>
+              <span className={LABEL}>Template name (approved in Meta)</span>
               <input
-                className="w-full rounded border px-2 py-1.5"
+                className={INP}
                 value={templateName}
                 onChange={(e) => setTemplateName(e.target.value)}
               />
             </label>
             <label className="text-sm">
-              <span className="mb-1 block text-gray-600">Language</span>
-              <input
-                className="w-full rounded border px-2 py-1.5"
+              <span className={LABEL}>Language</span>
+              <select
+                className={INP}
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
-              />
+              >
+                {LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-1 block text-xs text-gray-400">
+                Must match the approved template's language.
+              </span>
             </label>
           </div>
 
           {mode === "list" ? (
             <label className="block text-sm">
-              <span className="mb-1 block text-gray-600">Recipients (one phone per line, E.164)</span>
+              <span className={LABEL}>Recipients (one phone per line, E.164)</span>
               <textarea
-                className="h-24 w-full rounded border px-2 py-1.5 font-mono text-xs"
+                className={`${INP} h-24 font-mono text-xs`}
                 placeholder="966500000001&#10;966500000002"
                 value={recipients}
                 onChange={(e) => setRecipients(e.target.value)}
@@ -348,9 +380,9 @@ export default function CampaignsPage() {
           ) : mode === "subevent" ? (
             <div className="space-y-3">
               <label className="text-sm">
-                <span className="mb-1 block text-gray-600">Consent</span>
+                <span className={LABEL}>Consent</span>
                 <select
-                  className="w-full rounded border px-2 py-1.5 sm:w-64"
+                  className={`${INP} sm:w-64`}
                   value={subEventConsent}
                   onChange={(e) => setSubEventConsent(e.target.value as "" | ConsentFilter)}
                 >
@@ -360,7 +392,7 @@ export default function CampaignsPage() {
                   <option value="OPTED_OUT">Opted-out</option>
                 </select>
               </label>
-              <div className="max-h-64 space-y-3 overflow-y-auto rounded border p-3">
+              <div className="max-h-64 space-y-3 overflow-y-auto rounded-md border border-gray-200 p-3">
                 {loadingSubEvents && (
                   <div className="space-y-2">
                     {Array.from({ length: 4 }).map((_, i) => (
@@ -379,7 +411,7 @@ export default function CampaignsPage() {
                       </span>
                       <button
                         type="button"
-                        className="text-xs text-brand"
+                        className="text-xs font-semibold text-brand-strong hover:underline"
                         onClick={() => toggleEventSubEvents(list)}
                       >
                         {list.every((s) => selectedSubEvents.includes(s.subEventId))
@@ -420,9 +452,9 @@ export default function CampaignsPage() {
             <div className="space-y-2">
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="text-sm">
-                  <span className="mb-1 block text-gray-600">Consent</span>
+                  <span className={LABEL}>Consent</span>
                   <select
-                    className="w-full rounded border px-2 py-1.5"
+                    className={INP}
                     value={consent}
                     onChange={(e) => setConsent(e.target.value as "" | ConsentFilter)}
                   >
@@ -433,9 +465,9 @@ export default function CampaignsPage() {
                   </select>
                 </label>
                 <label className="text-sm">
-                  <span className="mb-1 block text-gray-600">Tag</span>
+                  <span className={LABEL}>Tag</span>
                   <select
-                    className="w-full rounded border px-2 py-1.5"
+                    className={INP}
                     value={tagId}
                     onChange={(e) => setTagId(e.target.value)}
                   >
@@ -459,10 +491,10 @@ export default function CampaignsPage() {
           )}
 
           <label className="block text-sm">
-            <span className="mb-1 block text-gray-600">Schedule for (optional)</span>
+            <span className={LABEL}>Schedule for (optional)</span>
             <input
               type="datetime-local"
-              className="rounded border px-2 py-1.5"
+              className={`${INP} w-auto`}
               value={scheduledAt}
               onChange={(e) => setScheduledAt(e.target.value)}
             />
@@ -474,7 +506,7 @@ export default function CampaignsPage() {
           <button
             type="submit"
             disabled={busy}
-            className="rounded bg-brand px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+            className="rounded bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-strong disabled:opacity-40"
           >
             {busy ? "Creating…" : "Create draft"}
           </button>
@@ -484,46 +516,46 @@ export default function CampaignsPage() {
       {loading ? (
         <TableSkeleton rows={5} cols={5} />
       ) : (
-      <div className="overflow-hidden rounded-lg border bg-white shadow-sm">
+      <div className="overflow-hidden rounded-md border border-gray-200 bg-white shadow-sm">
         <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
-            <tr>
-              <th className="px-4 py-2 font-medium">Campaign</th>
-              <th className="px-4 py-2 font-medium">Event</th>
-              <th className="px-4 py-2 font-medium">Template</th>
-              <th className="px-4 py-2 font-medium">Status</th>
-              <th className="px-4 py-2 font-medium text-right">Recipients</th>
-              <th className="px-4 py-2 font-medium text-right">Sent / Failed</th>
-              <th className="px-4 py-2"></th>
+          <thead>
+            <tr className="bg-gray-100 text-left text-[11px] font-bold uppercase tracking-wide text-gray-500">
+              <th className="px-5 py-2.5 font-bold">Campaign</th>
+              <th className="px-5 py-2.5 font-bold">Event</th>
+              <th className="px-5 py-2.5 font-bold">Template</th>
+              <th className="px-5 py-2.5 font-bold">Status</th>
+              <th className="px-5 py-2.5 text-right font-bold">Recipients</th>
+              <th className="px-5 py-2.5 text-right font-bold">Sent / Failed</th>
+              <th className="px-5 py-2.5"></th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-3 text-gray-400">
-                  No campaigns yet.
+                <td colSpan={7} className="px-5 py-10 text-center text-gray-500">
+                  No campaigns yet. Create one with “New campaign”.
                 </td>
               </tr>
             )}
             {rows.map((c) => (
-              <tr key={c.id} className="border-t">
-                <td className="px-4 py-2 font-medium">{c.name}</td>
-                <td className="px-4 py-2 text-gray-500">{c.eventName}</td>
-                <td className="px-4 py-2 text-gray-500">
+              <tr key={c.id} className="border-t border-gray-200 hover:bg-gray-50">
+                <td className="px-5 py-3 font-semibold text-gray-800">{c.name}</td>
+                <td className="px-5 py-3 text-gray-500">{c.eventName}</td>
+                <td className="px-5 py-3 text-gray-500">
                   {c.templateName} · {c.templateLanguage}
                 </td>
-                <td className="px-4 py-2">
+                <td className="px-5 py-3">
                   <StatusPill status={c.status} />
                 </td>
-                <td className="px-4 py-2 text-right">{c.recipients.total}</td>
-                <td className="px-4 py-2 text-right">
+                <td className="num px-5 py-3 text-right">{c.recipients.total}</td>
+                <td className="num px-5 py-3 text-right">
                   {c.recipients.sent} / {c.recipients.failed}
                 </td>
-                <td className="px-4 py-2 text-right">
+                <td className="px-5 py-3 text-right">
                   {c.status === "DRAFT" && (
                     <button
                       onClick={() => start(c.id)}
-                      className="rounded bg-brand px-3 py-1 text-xs font-medium text-white"
+                      className="rounded bg-brand px-3 py-1 text-xs font-semibold text-white hover:bg-brand-strong"
                     >
                       Start
                     </button>
