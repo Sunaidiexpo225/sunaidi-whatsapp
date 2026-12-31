@@ -1,25 +1,37 @@
+import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import {
-  AUTH_ENABLED,
-  INTERNAL_API_KEY,
-  SERVER_API_URL,
-  SESSION_COOKIE,
-  SESSION_TOKEN,
-} from "./server";
+import { INTERNAL_API_KEY, SERVER_API_URL } from "./server";
 
-function authed(req: NextRequest): boolean {
-  if (!AUTH_ENABLED) return true;
-  return req.cookies.get(SESSION_COOKIE)?.value === SESSION_TOKEN;
+/** True when the request carries a valid Supabase auth session. */
+async function authed(req: NextRequest): Promise<boolean> {
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "",
+    {
+      cookies: {
+        getAll() {
+          return req.cookies.getAll();
+        },
+        setAll() {
+          // read-only check; nothing to persist here
+        },
+      },
+    },
+  );
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  return Boolean(user);
 }
 
 /** Forward a write to the NestJS API, attaching the internal API key. Requires
- * a valid dashboard session (when auth is enabled). */
+ * a valid dashboard session. */
 export async function forward(
   req: NextRequest,
   path: string,
   method: "POST" | "PATCH" | "DELETE",
 ): Promise<NextResponse> {
-  if (!authed(req)) {
+  if (!(await authed(req))) {
     return NextResponse.json({ message: "Not authenticated" }, { status: 401 });
   }
   const body = method === "DELETE" ? "" : await req.text();
