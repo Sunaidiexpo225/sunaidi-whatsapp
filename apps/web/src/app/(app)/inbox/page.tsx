@@ -90,7 +90,20 @@ export default function InboxPage() {
       setMessages([]);
       return;
     }
-    api.getMessages(activeId).then(setMessages).catch((e) => setError(String(e)));
+    // Guard against out-of-order responses when switching conversations fast:
+    // ignore a resolved fetch if the active conversation has since changed.
+    let cancelled = false;
+    api
+      .getMessages(activeId)
+      .then((m) => {
+        if (!cancelled) setMessages(m);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(String(e));
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [activeId]);
 
   const active = conversations.find((c) => c.id === activeId);
@@ -100,16 +113,38 @@ export default function InboxPage() {
     if (!activeId || !text || sending) return;
     setSending(true);
     setError(undefined);
+
+    // Optimistic: show the reply immediately as a pending bubble and clear
+    // the box, then reconcile with the server once it responds.
+    const tempId = `temp-${Date.now()}`;
+    const optimistic: MessageView = {
+      id: tempId,
+      direction: "OUTBOUND",
+      type: "text",
+      text,
+      status: "SENDING",
+      createdAt: new Date().toISOString(),
+    };
+    const sentFrom = activeId;
+    setMessages((prev) => [...prev, optimistic]);
+    setDraft("");
+
     try {
-      await api.sendReply(activeId, text);
-      setDraft("");
-      // Reflect the queued message and refresh the list ordering.
+      await api.sendReply(sentFrom, text);
+      // Reflect the real queued message and refresh the list ordering.
       const [refreshed] = await Promise.all([
-        api.getMessages(activeId),
+        api.getMessages(sentFrom),
         loadConversations(),
       ]);
-      setMessages(refreshed);
+      // Only apply if the user is still viewing the same conversation.
+      setActiveId((cur) => {
+        if (cur === sentFrom) setMessages(refreshed);
+        return cur;
+      });
     } catch (e) {
+      // Roll back the optimistic bubble and restore the draft.
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setDraft((d) => d || text);
       setError(String(e));
     } finally {
       setSending(false);
@@ -134,10 +169,25 @@ export default function InboxPage() {
     async (status: ConversationStatus) => {
       if (!activeId) return;
       setError(undefined);
+      const id = activeId;
+      // Optimistic: flip the status pill immediately, roll back on failure.
+      let prev: ConversationStatus | undefined;
+      setConversations((cs) =>
+        cs.map((c) => {
+          if (c.id === id) {
+            prev = c.status;
+            return { ...c, status };
+          }
+          return c;
+        }),
+      );
       try {
-        await api.setConversationStatus(activeId, status);
+        await api.setConversationStatus(id, status);
         await loadConversations();
       } catch (e) {
+        if (prev !== undefined) {
+          setConversations((cs) => cs.map((c) => (c.id === id ? { ...c, status: prev! } : c)));
+        }
         setError(String(e));
       }
     },
