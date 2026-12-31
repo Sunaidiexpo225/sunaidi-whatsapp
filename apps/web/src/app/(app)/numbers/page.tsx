@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, type NumberRow } from "@/lib/api";
 import { PageShell } from "@/components/page-shell";
+import { TableSkeleton } from "@/components/skeleton";
 
 function QualityPill({ rating }: { rating: string }) {
   const color =
@@ -19,9 +20,14 @@ function QualityPill({ rating }: { rating: string }) {
 export default function NumbersPage() {
   const [rows, setRows] = useState<NumberRow[]>([]);
   const [error, setError] = useState<string | undefined>(undefined);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.listNumbers().then(setRows).catch((e) => setError(String(e)));
+    api
+      .listNumbers()
+      .then(setRows)
+      .catch((e) => setError(String(e)))
+      .finally(() => setLoading(false));
   }, []);
 
   return (
@@ -33,6 +39,9 @@ export default function NumbersPage() {
         token (done during setup).
       </p>
 
+      {loading ? (
+        <TableSkeleton rows={4} cols={5} />
+      ) : (
       <div className="overflow-hidden rounded-lg border bg-white shadow-sm">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
@@ -69,6 +78,7 @@ export default function NumbersPage() {
           </tbody>
         </table>
       </div>
+      )}
     </PageShell>
   );
 }

@@ -11,6 +11,7 @@ import {
   type UserRow,
 } from "@/lib/api";
 import { PageShell } from "@/components/page-shell";
+import { ListSkeleton } from "@/components/skeleton";
 
 function StatusPill({ status }: { status: ConversationStatus }) {
   const color =
@@ -64,6 +65,7 @@ export default function InboxPage() {
   const [users, setUsers] = useState<UserRow[]>([]);
   const [canned, setCanned] = useState<CannedReplyRow[]>([]);
   const [showCanned, setShowCanned] = useState(false);
+  const [loadingConvos, setLoadingConvos] = useState(true);
 
   useEffect(() => {
     api.listEvents().then(setEvents).catch((e) => setError(String(e)));
@@ -72,10 +74,11 @@ export default function InboxPage() {
   }, []);
 
   const loadConversations = useCallback(() => {
-    api
+    return api
       .listConversations(eventId)
       .then(setConversations)
-      .catch((e) => setError(String(e)));
+      .catch((e) => setError(String(e)))
+      .finally(() => setLoadingConvos(false));
   }, [eventId]);
 
   useEffect(() => {
@@ -152,6 +155,7 @@ export default function InboxPage() {
           onChange={(e) => {
             setEventId(e.target.value || undefined);
             setActiveId(undefined);
+            setLoadingConvos(true);
           }}
         >
           <option value="">All events</option>
@@ -171,7 +175,8 @@ export default function InboxPage() {
         <div className="flex min-h-0 flex-1 bg-white">
           {/* Conversation list */}
           <aside className="w-[320px] shrink-0 overflow-y-auto border-r border-gray-200">
-            {conversations.length === 0 && (
+            {loadingConvos && <ListSkeleton rows={7} />}
+            {!loadingConvos && conversations.length === 0 && (
               <p className="p-5 text-sm text-gray-500">No conversations yet.</p>
             )}
             <ul>

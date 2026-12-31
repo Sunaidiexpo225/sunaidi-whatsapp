@@ -8,6 +8,7 @@ import {
   type EventSummary,
 } from "@/lib/api";
 import { PageShell } from "@/components/page-shell";
+import { TableSkeleton } from "@/components/skeleton";
 
 const TRIGGERS = [
   { value: "welcome", label: "Welcome message" },
@@ -163,6 +164,7 @@ export default function AutomationsPage() {
   const [rows, setRows] = useState<AutomationRow[]>([]);
   const [events, setEvents] = useState<EventSummary[]>([]);
   const [error, setError] = useState<string | undefined>(undefined);
+  const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [expanded, setExpanded] = useState<string | undefined>(undefined);
 
@@ -172,7 +174,11 @@ export default function AutomationsPage() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
-    api.listAutomations().then(setRows).catch((e) => setError(String(e)));
+    api
+      .listAutomations()
+      .then(setRows)
+      .catch((e) => setError(String(e)))
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
@@ -280,6 +286,9 @@ export default function AutomationsPage() {
         </form>
       )}
 
+      {loading ? (
+        <TableSkeleton rows={5} cols={5} />
+      ) : (
       <div className="overflow-hidden rounded-lg border bg-white shadow-sm">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
@@ -343,6 +352,7 @@ export default function AutomationsPage() {
           </tbody>
         </table>
       </div>
+      )}
     </PageShell>
   );
 }

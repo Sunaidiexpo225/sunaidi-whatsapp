@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, type DashboardSummary } from "@/lib/api";
 import { PageShell } from "@/components/page-shell";
+import { Skeleton } from "@/components/skeleton";
 
 function pct(part: number, whole: number): string {
   if (whole <= 0) return "—";
@@ -66,7 +67,41 @@ export default function DashboardPage() {
           {error}
         </div>
       )}
-      {!data && !error && <p className="text-sm text-gray-500">Loading…</p>}
+      {!data && !error && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="rounded-md border border-gray-200 bg-white p-5 shadow-sm">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="mt-4 h-8 w-20" />
+                <Skeleton className="mt-2 h-3 w-16" />
+              </div>
+            ))}
+          </div>
+          <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
+            <div className="rounded-md border border-gray-200 bg-white p-5 shadow-sm">
+              <Skeleton className="h-4 w-28" />
+              <div className="mt-5 space-y-3.5">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <Skeleton key={i} className="h-4 w-full" />
+                ))}
+              </div>
+            </div>
+            <div className="space-y-6">
+              {Array.from({ length: 2 }).map((_, i) => (
+                <div key={i} className="rounded-md border border-gray-200 bg-white p-5 shadow-sm">
+                  <Skeleton className="h-4 w-24" />
+                  <div className="mt-4 space-y-3">
+                    {Array.from({ length: 3 }).map((_, j) => (
+                      <Skeleton key={j} className="h-3.5 w-full" />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {data && (
         <div className="space-y-6">

@@ -10,6 +10,7 @@ import {
   type TagRow,
 } from "@/lib/api";
 import { PageShell } from "@/components/page-shell";
+import { Skeleton, TableSkeleton } from "@/components/skeleton";
 
 function StatusPill({ status }: { status: string }) {
   const color =
@@ -32,6 +33,8 @@ export default function CampaignsPage() {
   const [events, setEvents] = useState<EventSummary[]>([]);
   const [tags, setTags] = useState<TagRow[]>([]);
   const [error, setError] = useState<string | undefined>(undefined);
+  const [loading, setLoading] = useState(true);
+  const [loadingSubEvents, setLoadingSubEvents] = useState(true);
   const [showForm, setShowForm] = useState(false);
 
   // shared form state
@@ -58,14 +61,22 @@ export default function CampaignsPage() {
   const [subEventCount, setSubEventCount] = useState<number | null>(null);
 
   const load = useCallback(() => {
-    api.listCampaigns().then(setRows).catch((e) => setError(String(e)));
+    api
+      .listCampaigns()
+      .then(setRows)
+      .catch((e) => setError(String(e)))
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
     load();
     api.listEvents().then(setEvents).catch(() => {});
     api.listTags().then(setTags).catch(() => {});
-    api.listSubEvents().then(setSubEvents).catch(() => {});
+    api
+      .listSubEvents()
+      .then(setSubEvents)
+      .catch(() => {})
+      .finally(() => setLoadingSubEvents(false));
   }, [load]);
 
   // Derived: the parent event of the selected sub-events (campaign sender).
@@ -350,8 +361,15 @@ export default function CampaignsPage() {
                 </select>
               </label>
               <div className="max-h-64 space-y-3 overflow-y-auto rounded border p-3">
-                {subEvents.length === 0 && (
-                  <p className="text-sm text-gray-500">Loading sub-events…</p>
+                {loadingSubEvents && (
+                  <div className="space-y-2">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <Skeleton key={i} className="h-5 w-full" />
+                    ))}
+                  </div>
+                )}
+                {!loadingSubEvents && subEvents.length === 0 && (
+                  <p className="text-sm text-gray-500">No sub-events found.</p>
                 )}
                 {Object.entries(subEventsByEvent).map(([eventName, list]) => (
                   <div key={eventName}>
@@ -463,6 +481,9 @@ export default function CampaignsPage() {
         </form>
       )}
 
+      {loading ? (
+        <TableSkeleton rows={5} cols={5} />
+      ) : (
       <div className="overflow-hidden rounded-lg border bg-white shadow-sm">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
@@ -513,6 +534,7 @@ export default function CampaignsPage() {
           </tbody>
         </table>
       </div>
+      )}
     </PageShell>
   );
 }

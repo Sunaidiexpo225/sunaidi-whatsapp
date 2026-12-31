@@ -40,3 +40,34 @@ body {
 .animate-rise {
   animation: rise 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
+
+/* Skeleton shimmer for loading states. */
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: oklch(0.93 0.008 190);
+  border-radius: 6px;
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    oklch(0.99 0.003 190 / 0.65),
+    transparent
+  );
+  animation: shimmer 1.4s infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    animation: none;
+  }
+}
