@@ -39,39 +39,56 @@ export class TemplatesService {
    * uploading the sample. Returns the components Meta expects. Leaves non-media
    * and already-handled headers untouched. */
   private async resolveMediaHeaders(components: unknown[], client: WhatsAppClient): Promise<unknown[]> {
-    const MEDIA = new Set(["IMAGE", "VIDEO", "DOCUMENT"]);
     const out: unknown[] = [];
     for (const raw of components) {
-      const c = raw as {
-        type?: string;
-        format?: string;
-        example?: { header_url?: string[]; header_handle?: string[] };
-      };
-      if (
-        c?.type === "HEADER" &&
-        typeof c.format === "string" &&
-        MEDIA.has(c.format) &&
-        c.example?.header_url?.[0] &&
-        !c.example?.header_handle
-      ) {
-        const appId = this.config.get("WHATSAPP_APP_ID", { infer: true });
-        if (!appId) {
-          throw new BadRequestException(
-            "Set WHATSAPP_APP_ID to submit a media-header template (needed to upload the sample media to Meta).",
-          );
+      const c = raw as { type?: string; cards?: { components?: unknown[] }[] };
+      // Carousel cards carry their own nested HEADER components — recurse.
+      if (c?.type === "CAROUSEL" && Array.isArray(c.cards)) {
+        const cards = [];
+        for (const card of c.cards) {
+          cards.push({
+            ...card,
+            components: await this.resolveMediaHeaders(card.components ?? [], client),
+          });
         }
-        const handle = await client.uploadResumable({
-          appId,
-          fileUrl: c.example.header_url[0],
-        });
-        const { example, ...rest } = c;
-        void example;
-        out.push({ ...rest, example: { header_handle: [handle] } });
+        out.push({ ...c, cards });
       } else {
-        out.push(raw);
+        out.push(await this.resolveHeader(raw, client));
       }
     }
     return out;
+  }
+
+  /** Upload a single media HEADER's sample and swap header_url → header_handle. */
+  private async resolveHeader(raw: unknown, client: WhatsAppClient): Promise<unknown> {
+    const MEDIA = new Set(["IMAGE", "VIDEO", "DOCUMENT"]);
+    const c = raw as {
+      type?: string;
+      format?: string;
+      example?: { header_url?: string[]; header_handle?: string[] };
+    };
+    if (
+      c?.type === "HEADER" &&
+      typeof c.format === "string" &&
+      MEDIA.has(c.format) &&
+      c.example?.header_url?.[0] &&
+      !c.example?.header_handle
+    ) {
+      const appId = this.config.get("WHATSAPP_APP_ID", { infer: true });
+      if (!appId) {
+        throw new BadRequestException(
+          "Set WHATSAPP_APP_ID to submit a media-header template (needed to upload the sample media to Meta).",
+        );
+      }
+      const handle = await client.uploadResumable({
+        appId,
+        fileUrl: c.example.header_url[0],
+      });
+      const { example, ...rest } = c;
+      void example;
+      return { ...rest, example: { header_handle: [handle] } };
+    }
+    return raw;
   }
 
   async list(): Promise<TemplateRow[]> {
