@@ -46,27 +46,46 @@ view VdmsEvent {
   phoneNumber PhoneNumber?
   templates   MessageTemplate[]
   campaigns   Campaign[]
-  visitors    VdmsVisitor[]
+  subEvents   VdmsSubEvent[]
 
   @@map("events")
   @@schema("public")
 }
 
-/// VDMS visitor (registration record). We match inbound WhatsApp contacts to
-/// these by phone to show the agent who they are and read their consent.
-view VdmsVisitor {
-  id        String        @id @db.Uuid
+/// VDMS sub-event (a dated/city instance of an event, e.g. "SFE 2026 Jed").
+/// Visitors register against a sub-event; the parent event is reached through
+/// it. This is the real registration bucket campaigns target.
+view VdmsSubEvent {
+  id        String   @id @db.Uuid
+  eventId   String   @map("event_id") @db.Uuid
   name      String
-  company   String
-  phone     String
-  email     String
-  eventId   String?       @map("event_id") @db.Uuid
-  consent   ConsentStatus
-  country   String
-  source    String
-  createdAt DateTime      @map("created_at")
+  createdAt DateTime @map("created_at")
 
-  event    VdmsEvent? @relation(fields: [eventId], references: [id])
+  event    VdmsEvent     @relation(fields: [eventId], references: [id])
+  visitors VdmsVisitor[]
+
+  @@map("sub_events")
+  @@schema("public")
+}
+
+/// VDMS visitor (registration record). We match inbound WhatsApp contacts to
+/// these by phone to show the agent who they are and read their consent. A
+/// visitor belongs to a sub-event (public.visitors.sub_event_id); the event is
+/// resolved through sub_events, so there is NO direct visitors.event_id column.
+view VdmsVisitor {
+  id          String        @id @db.Uuid
+  name        String
+  company     String
+  phone       String
+  email       String
+  subEventId  String?       @map("sub_event_id") @db.Uuid
+  consent     ConsentStatus
+  country     String
+  source      String
+  phoneDigits String?       @map("phone_digits")
+  createdAt   DateTime      @map("created_at")
+
+  subEvent VdmsSubEvent? @relation(fields: [subEventId], references: [id])
   contacts Contact[]
 
   @@map("visitors")

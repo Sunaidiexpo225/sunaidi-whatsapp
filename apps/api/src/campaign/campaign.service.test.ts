@@ -174,3 +174,82 @@ describe("CampaignService.createFromAudience", () => {
     assert.equal(createManyCount, 3);
   });
 });
+
+describe("CampaignService sub-event targeting", () => {
+  it("previews reach de-duped by phone across sub-events", async () => {
+    const prisma = {
+      vdmsVisitor: {
+        // groupBy by phoneDigits returns one row per distinct phone.
+        groupBy: async () => [{ phoneDigits: "966500000001" }, { phoneDigits: "966500000002" }],
+      },
+    } as unknown as PrismaClient;
+
+    const result = await new CampaignService(prisma, {} as unknown as Queue).previewSubEventAudience(
+      ["aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"],
+      "OPTED_IN" as never,
+    );
+    assert.equal(result.count, 2);
+  });
+
+  it("returns zero reach when no sub-events are selected", async () => {
+    const result = await new CampaignService(
+      {} as unknown as PrismaClient,
+      {} as unknown as Queue,
+    ).previewSubEventAudience([]);
+    assert.equal(result.count, 0);
+  });
+
+  it("builds recipients from sub-event visitors, de-duped by phone", async () => {
+    let recipientRows = 0;
+    const prisma = {
+      phoneNumber: { findUnique: async () => ({ id: "p1", workspaceId: "ws1" }) },
+      campaign: { create: async () => ({ id: "camp1", status: "DRAFT" }) },
+      vdmsVisitor: {
+        findMany: async () => [
+          { id: "v1", phoneDigits: "966500000001" },
+          { id: "v2", phoneDigits: "966500000001" }, // same person, another sub-event
+          { id: "v3", phoneDigits: "966500000002" },
+        ],
+      },
+      contact: {
+        createMany: async () => ({ count: 2 }),
+        findMany: async () => [{ id: "c1" }, { id: "c2" }],
+      },
+      campaignRecipient: {
+        createMany: async ({ data }: { data: unknown[] }) => {
+          recipientRows += data.length;
+          return { count: data.length };
+        },
+      },
+    } as unknown as PrismaClient;
+
+    const result = await new CampaignService(prisma, {} as unknown as Queue).createFromSubEvents({
+      eventId: "11111111-1111-1111-1111-111111111111",
+      subEventIds: ["aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"],
+      name: "SFE 2026 Jed blast",
+      templateName: "promo",
+      templateLanguage: "en",
+      consent: "OPTED_IN" as never,
+    });
+
+    assert.equal(result.recipientCount, 2);
+    assert.equal(recipientRows, 2);
+  });
+
+  it("rejects sub-event campaign when the event has no WhatsApp number", async () => {
+    const prisma = {
+      phoneNumber: { findUnique: async () => null },
+    } as unknown as PrismaClient;
+    await assert.rejects(
+      () =>
+        new CampaignService(prisma, {} as unknown as Queue).createFromSubEvents({
+          eventId: "11111111-1111-1111-1111-111111111111",
+          subEventIds: ["aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"],
+          name: "x",
+          templateName: "t",
+          templateLanguage: "en",
+        }),
+      /No WhatsApp number/,
+    );
+  });
+});

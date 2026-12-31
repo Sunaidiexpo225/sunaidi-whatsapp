@@ -8,6 +8,14 @@ export interface EventSummary {
   phone: { id: string; displayPhone: string; displayName: string | null } | null;
 }
 
+export interface SubEventReach {
+  eventId: string;
+  eventName: string;
+  subEventId: string;
+  subEventName: string;
+  optedIn: number;
+}
+
 export type ConversationStatus = "OPEN" | "PENDING" | "RESOLVED";
 
 export interface ConversationSummary {
@@ -258,6 +266,29 @@ export const api = {
     if (input.tagId) qs.set("tagId", input.tagId);
     return get<{ count: number }>(`/campaigns/audience/preview?${qs.toString()}`);
   },
+
+  // Sub-event targeting (VDMS-direct): works before any number is connected.
+  listSubEvents: () => get<SubEventReach[]>("/campaigns/sub-events"),
+  previewSubEvents: (input: { subEventIds: string[]; consent?: ConsentFilter }) => {
+    if (input.subEventIds.length === 0) return Promise.resolve({ count: 0 });
+    const qs = new URLSearchParams({ subEventIds: input.subEventIds.join(",") });
+    if (input.consent) qs.set("consent", input.consent);
+    return get<{ count: number }>(`/campaigns/sub-events/preview?${qs.toString()}`);
+  },
+  createCampaignFromSubEvents: (input: {
+    eventId: string;
+    subEventIds: string[];
+    name: string;
+    templateName: string;
+    templateLanguage: string;
+    consent?: ConsentFilter;
+    scheduledAt?: string;
+  }) =>
+    local<{ id: string; status: string; recipientCount: number }>(
+      "/api/campaigns/sub-events",
+      "POST",
+      input,
+    ),
   startCampaign: (id: string) =>
     local<{ id: string; status: string; queued: number }>(`/api/campaigns/${id}/start`, "POST", {}),
 

@@ -61,6 +61,25 @@ export interface CampaignRow {
   completedAt: Date | null;
 }
 
+/** One VDMS sub-event with its opted-in reach, for the audience picker. */
+export interface SubEventReach {
+  eventId: string;
+  eventName: string;
+  subEventId: string;
+  subEventName: string;
+  optedIn: number;
+}
+
+export interface CreateFromSubEventsInput {
+  eventId: string;
+  subEventIds: string[];
+  name: string;
+  templateName: string;
+  templateLanguage: string;
+  consent?: ConsentStatus;
+  scheduledAt?: string;
+}
+
 @Injectable()
 export class CampaignService {
   constructor(
@@ -231,6 +250,133 @@ export class CampaignService {
     }
 
     return { id: campaign.id, status: campaign.status, recipientCount: contacts.length };
+  }
+
+  // -------------------------------------------------------------------------
+  // Sub-event targeting (VDMS-direct). Audiences are built straight from VDMS
+  // visitors by sub-event, so reach can be previewed before a WhatsApp number
+  // is connected. A whole event = all of its sub-events selected.
+  // -------------------------------------------------------------------------
+
+  /** Where-clause matching reachable VDMS visitors for the given sub-events. */
+  private subEventVisitorWhere(
+    subEventIds: string[],
+    consent?: ConsentStatus,
+  ): Prisma.VdmsVisitorWhereInput {
+    return {
+      subEventId: { in: subEventIds },
+      ...(consent ? { consent } : {}),
+      // Only visitors with a usable WhatsApp phone.
+      AND: [{ phoneDigits: { not: null } }, { phoneDigits: { not: "" } }],
+    };
+  }
+
+  /** List every VDMS sub-event with its opted-in reach, for the audience
+   * picker. Independent of connected numbers so it works before go-live. */
+  async listSubEvents(): Promise<SubEventReach[]> {
+    const [subEvents, counts] = await Promise.all([
+      this.prisma.vdmsSubEvent.findMany({
+        select: { id: true, name: true, event: { select: { id: true, name: true } } },
+        orderBy: { name: "asc" },
+      }),
+      this.prisma.vdmsVisitor.groupBy({
+        by: ["subEventId"],
+        where: {
+          consent: ConsentStatus.OPTED_IN,
+          subEventId: { not: null },
+          AND: [{ phoneDigits: { not: null } }, { phoneDigits: { not: "" } }],
+        },
+        _count: { _all: true },
+      }),
+    ]);
+    const bySubEvent = new Map(counts.map((c) => [c.subEventId as string, c._count._all]));
+    return subEvents.map((se) => ({
+      eventId: se.event.id,
+      eventName: se.event.name,
+      subEventId: se.id,
+      subEventName: se.name,
+      optedIn: bySubEvent.get(se.id) ?? 0,
+    }));
+  }
+
+  /** Distinct-person reach across the selected sub-events (de-duped by phone,
+   * since one person can register for several sub-events). */
+  async previewSubEventAudience(
+    subEventIds: string[],
+    consent?: ConsentStatus,
+  ): Promise<{ count: number }> {
+    if (subEventIds.length === 0) return { count: 0 };
+    const groups = await this.prisma.vdmsVisitor.groupBy({
+      by: ["phoneDigits"],
+      where: this.subEventVisitorWhere(subEventIds, consent),
+    });
+    return { count: groups.length };
+  }
+
+  /** Create a draft campaign whose recipients are the VDMS visitors in the
+   * selected sub-events, de-duped by phone. Still requires a connected number
+   * for the sending event (you can't send without a sender). */
+  async createFromSubEvents(input: CreateFromSubEventsInput): Promise<CreateCampaignResult> {
+    const phone = await this.prisma.phoneNumber.findUnique({
+      where: { eventId: input.eventId },
+      select: { id: true, workspaceId: true },
+    });
+    if (!phone) {
+      throw new NotFoundException("No WhatsApp number is configured for this event");
+    }
+    if (input.subEventIds.length === 0) {
+      throw new NotFoundException("Select at least one sub-event");
+    }
+
+    const visitors = await this.prisma.vdmsVisitor.findMany({
+      where: this.subEventVisitorWhere(input.subEventIds, input.consent),
+      select: { id: true, phoneDigits: true },
+    });
+    // De-dupe by phone; keep the first visitor seen for the contact link.
+    const byPhone = new Map<string, string>();
+    for (const v of visitors) {
+      if (v.phoneDigits && !byPhone.has(v.phoneDigits)) byPhone.set(v.phoneDigits, v.id);
+    }
+
+    const campaign = await this.prisma.campaign.create({
+      data: {
+        workspaceId: phone.workspaceId,
+        eventId: input.eventId,
+        phoneNumberId: phone.id,
+        name: input.name,
+        templateName: input.templateName,
+        templateLanguage: input.templateLanguage,
+        status: CampaignStatus.DRAFT,
+        scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : null,
+      },
+      select: { id: true, status: true },
+    });
+
+    // Upsert a contact per recipient (links the VDMS visitor), then one
+    // recipient row each. Chunked to stay well under Postgres parameter limits.
+    const entries = [...byPhone.entries()];
+    const CHUNK = 2000;
+    for (let i = 0; i < entries.length; i += CHUNK) {
+      const slice = entries.slice(i, i + CHUNK);
+      await this.prisma.contact.createMany({
+        data: slice.map(([waId, visitorId]) => ({
+          workspaceId: phone.workspaceId,
+          waId,
+          visitorId,
+        })),
+        skipDuplicates: true,
+      });
+      const contacts = await this.prisma.contact.findMany({
+        where: { workspaceId: phone.workspaceId, waId: { in: slice.map(([waId]) => waId) } },
+        select: { id: true },
+      });
+      await this.prisma.campaignRecipient.createMany({
+        data: contacts.map((c) => ({ campaignId: campaign.id, contactId: c.id })),
+        skipDuplicates: true,
+      });
+    }
+
+    return { id: campaign.id, status: campaign.status, recipientCount: byPhone.size };
   }
 
   /** Move a campaign to SENDING (or SCHEDULED) and enqueue one send job per
