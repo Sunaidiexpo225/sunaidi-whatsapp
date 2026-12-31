@@ -2,12 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { NavLinks } from "./nav-links";
+import { createClient } from "@/lib/supabase/client";
 
 export function AppHeader() {
   const router = useRouter();
 
   async function logout() {
-    await fetch("/api/logout", { method: "POST" });
+    const supabase = createClient();
+    await supabase.auth.signOut();
     router.push("/login");
     router.refresh();
   }

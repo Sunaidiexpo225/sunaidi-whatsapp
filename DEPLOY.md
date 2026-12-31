@@ -46,13 +46,18 @@ REDIS_URL=<same as api>
 
 ### web (Vercel)
 ```
-NEXT_PUBLIC_API_URL=https://<your-api-domain>      # the api's public Railway URL
+NEXT_PUBLIC_API_URL=https://<your-api-domain>      # the api's public URL
 API_BASE_URL=https://<your-api-domain>             # same; used server-side
 INTERNAL_API_KEY=<same value as the api>
-DASHBOARD_PASSWORD=<choose a passcode for the login gate>
+NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co # for per-user login (Supabase Auth)
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<Supabase anon/publishable key>
 ```
-> `NEXT_PUBLIC_API_URL` is baked in at build time — set it before the first
-> build, and redeploy if it changes.
+> `NEXT_PUBLIC_*` values are baked in at build time — set them before the first
+> build, and redeploy if they change.
+>
+> Dashboard login is **per-user via Supabase Auth**: each agent signs in with
+> their own email + password. Create accounts in Supabase → **Authentication →
+> Users** (or send invites). There is no shared passcode.
 
 ---
 

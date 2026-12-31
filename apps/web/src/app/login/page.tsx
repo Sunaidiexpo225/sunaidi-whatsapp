@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
   const router = useRouter();
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
@@ -14,14 +16,13 @@ export default function LoginPage() {
     setBusy(true);
     setError(undefined);
     try {
-      const res = await fetch("/api/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
+      const supabase = createClient();
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
       });
-      if (!res.ok) {
-        const detail = await res.json().catch(() => null);
-        throw new Error((detail && detail.message) ?? "Login failed");
+      if (signInError) {
+        throw new Error(signInError.message);
       }
       router.push("/");
       router.refresh();
@@ -43,8 +44,17 @@ export default function LoginPage() {
           <p className="text-sm text-gray-500">Sign in to continue</p>
         </div>
         <input
-          type="password"
+          type="email"
           autoFocus
+          autoComplete="email"
+          placeholder="Email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          className="w-full rounded border px-3 py-2 text-sm focus:border-brand focus:outline-none"
+        />
+        <input
+          type="password"
+          autoComplete="current-password"
           placeholder="Password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -53,7 +63,7 @@ export default function LoginPage() {
         {error && <p className="text-sm text-red-600">{error}</p>}
         <button
           type="submit"
-          disabled={busy || password.length === 0}
+          disabled={busy || email.length === 0 || password.length === 0}
           className="w-full rounded bg-brand px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
         >
           {busy ? "Signing in…" : "Sign in"}
