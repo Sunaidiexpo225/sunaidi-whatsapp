@@ -8,14 +8,23 @@ import { TableSkeleton } from "@/components/skeleton";
 function StatusPill({ status }: { status: string }) {
   const color =
     status === "APPROVED"
-      ? "bg-green-100 text-green-700"
+      ? "bg-brand-soft text-brand-strong"
       : status === "REJECTED" || status === "DISABLED"
-        ? "bg-red-100 text-red-700"
+        ? "bg-rose-soft text-rose"
         : status === "PENDING"
-          ? "bg-amber-100 text-amber-700"
+          ? "bg-amber-soft text-amber-ink"
           : "bg-gray-100 text-gray-600";
-  return <span className={`rounded px-2 py-0.5 text-xs ${color}`}>{status}</span>;
+  return (
+    <span className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${color}`}>
+      {status}
+    </span>
+  );
 }
+
+// Shared input + label styles, matching the prototype's form controls.
+const INP =
+  "w-full rounded border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-ring";
+const LABEL = "mb-1.5 block text-[12.5px] font-semibold text-gray-600";
 
 const CATEGORIES = ["MARKETING", "UTILITY", "AUTHENTICATION"] as const;
 const MEDIA_FORMATS = ["IMAGE", "VIDEO", "DOCUMENT"] as const;
@@ -386,28 +395,36 @@ export default function TemplatesPage() {
       actions={
         <button
           onClick={() => setShowForm((v) => !v)}
-          className="rounded bg-brand px-3 py-1.5 text-sm font-medium text-white"
+          className="rounded bg-brand px-3.5 py-1.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-strong"
         >
           {showForm ? "Close" : "New template"}
         </button>
       }
     >
-      {error && <div className="mb-4 rounded bg-red-50 px-4 py-2 text-sm text-red-700">{error}</div>}
+      {error && (
+        <div className="mb-4 rounded-md border border-rose/30 bg-rose-soft px-4 py-2.5 text-sm text-rose">
+          {error}
+        </div>
+      )}
       {notice && (
-        <div className="mb-4 rounded bg-green-50 px-4 py-2 text-sm text-green-700">{notice}</div>
+        <div className="mb-4 rounded-md border border-brand/20 bg-brand-soft px-4 py-2.5 text-sm text-brand-strong">
+          {notice}
+        </div>
       )}
 
       {showForm && (
-        <form onSubmit={create} className="mb-6 grid gap-4 lg:grid-cols-[1fr_320px]">
-          <div className="space-y-3 rounded-lg border bg-white p-4 shadow-sm">
-            <div className="inline-flex flex-wrap gap-0.5 rounded border p-0.5 text-sm">
+        <form onSubmit={create} className="mb-6 grid items-start gap-6 lg:grid-cols-[1fr_340px]">
+          <div className="space-y-4 rounded-md border border-gray-200 bg-white p-6 shadow-sm">
+            <div className="inline-flex flex-wrap gap-1 rounded border border-gray-200 bg-gray-100 p-1 text-sm">
               {TEMPLATE_TYPES.map((t) => (
                 <button
                   key={t.id}
                   type="button"
                   onClick={() => setTemplateType(t.id)}
-                  className={`rounded px-3 py-1 ${
-                    templateType === t.id ? "bg-brand text-white" : "text-gray-600"
+                  className={`rounded px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors ${
+                    templateType === t.id
+                      ? "bg-white text-brand-strong shadow-sm"
+                      : "text-gray-600 hover:text-gray-800"
                   }`}
                 >
                   {t.label}
@@ -415,28 +432,24 @@ export default function TemplatesPage() {
               ))}
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="text-sm">
-                <span className="mb-1 block text-gray-600">Template name</span>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label>
+                <span className={LABEL}>Template name</span>
                 <input
-                  className="w-full rounded border px-2 py-1.5"
+                  className={INP}
                   placeholder="event_invite"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                 />
               </label>
-              <label className="text-sm">
-                <span className="mb-1 block text-gray-600">Language</span>
-                <input
-                  className="w-full rounded border px-2 py-1.5"
-                  value={language}
-                  onChange={(e) => setLanguage(e.target.value)}
-                />
+              <label>
+                <span className={LABEL}>Language</span>
+                <input className={INP} value={language} onChange={(e) => setLanguage(e.target.value)} />
               </label>
-              <label className="text-sm">
-                <span className="mb-1 block text-gray-600">Category</span>
+              <label>
+                <span className={LABEL}>Category</span>
                 <select
-                  className="w-full rounded border px-2 py-1.5"
+                  className={INP}
                   value={category}
                   onChange={(e) => setCategory(e.target.value as (typeof CATEGORIES)[number])}
                 >
@@ -447,13 +460,9 @@ export default function TemplatesPage() {
                   ))}
                 </select>
               </label>
-              <label className="text-sm">
-                <span className="mb-1 block text-gray-600">Event</span>
-                <select
-                  className="w-full rounded border px-2 py-1.5"
-                  value={eventId}
-                  onChange={(e) => setEventId(e.target.value)}
-                >
+              <label>
+                <span className={LABEL}>Event</span>
+                <select className={INP} value={eventId} onChange={(e) => setEventId(e.target.value)}>
                   <option value="">Shared across events</option>
                   {events.map((ev) => (
                     <option key={ev.id} value={ev.id}>
@@ -465,17 +474,17 @@ export default function TemplatesPage() {
             </div>
 
             {templateType === "LIMITED_TIME_OFFER" && (
-              <div className="space-y-2 rounded border border-amber-200 bg-amber-50 p-3 text-sm">
+              <div className="space-y-2.5 rounded-md border border-amber/40 bg-amber-soft p-4 text-sm">
                 <label className="block">
-                  <span className="mb-1 block text-gray-600">Offer text</span>
+                  <span className={LABEL}>Offer text</span>
                   <input
-                    className="w-full rounded border px-2 py-1.5"
+                    className={INP}
                     placeholder="e.g. 20% off until Friday"
                     value={ltoText}
                     onChange={(e) => setLtoText(e.target.value)}
                   />
                 </label>
-                <label className="flex items-center gap-2 text-gray-600">
+                <label className="flex items-center gap-2 text-[12.5px] font-medium text-gray-700">
                   <input
                     type="checkbox"
                     checked={ltoHasExpiration}
@@ -487,31 +496,36 @@ export default function TemplatesPage() {
             )}
 
             {templateType !== "CAROUSEL" && (
-            <div className="grid gap-3 sm:grid-cols-[140px_1fr]">
-              <label className="text-sm">
-                <span className="mb-1 block text-gray-600">Header</span>
-                <select
-                  className="w-full rounded border px-2 py-1.5"
-                  value={headerType}
-                  onChange={(e) => setHeaderType(e.target.value as HeaderType)}
-                >
-                  <option value="NONE">None</option>
-                  <option value="TEXT">Text</option>
-                  <option value="IMAGE">Image</option>
-                  <option value="VIDEO">Video</option>
-                  <option value="DOCUMENT">Document</option>
-                </select>
-              </label>
+            <div className="space-y-3">
+              <div>
+                <span className={LABEL}>Header</span>
+                <div className="flex gap-1 rounded border border-gray-200 bg-gray-100 p-1">
+                  {(["NONE", "TEXT", "IMAGE", "VIDEO", "DOCUMENT"] as HeaderType[]).map((h) => (
+                    <button
+                      key={h}
+                      type="button"
+                      onClick={() => setHeaderType(h)}
+                      className={`flex-1 rounded px-2 py-1.5 text-[12.5px] font-semibold capitalize transition-colors ${
+                        headerType === h
+                          ? "bg-white text-brand-strong shadow-sm"
+                          : "text-gray-600 hover:text-gray-800"
+                      }`}
+                    >
+                      {h === "NONE" ? "None" : h === "DOCUMENT" ? "Doc" : h.toLowerCase()}
+                    </button>
+                  ))}
+                </div>
+              </div>
               {headerType === "TEXT" && (
-                <label className="text-sm">
-                  <span className="mb-1 flex items-center justify-between text-gray-600">
+                <label className="block">
+                  <span className={`${LABEL} flex items-center justify-between`}>
                     <span>Header text</span>
-                    <span className="text-xs text-gray-400">
+                    <span className="text-xs font-normal text-gray-400">
                       {headerText.length}/{HEADER_TEXT_MAX}
                     </span>
                   </span>
                   <input
-                    className="w-full rounded border px-2 py-1.5"
+                    className={INP}
                     maxLength={HEADER_TEXT_MAX}
                     value={headerText}
                     onChange={(e) => setHeaderText(e.target.value)}
@@ -519,13 +533,13 @@ export default function TemplatesPage() {
                 </label>
               )}
               {isMediaHeader(headerType) && (
-                <label className="text-sm">
-                  <span className="mb-1 block text-gray-600">
+                <label className="block">
+                  <span className={LABEL}>
                     Sample {headerType.toLowerCase()} URL
-                    <span className="text-gray-400"> (used for Meta approval)</span>
+                    <span className="font-normal text-gray-400"> (used for Meta approval)</span>
                   </span>
                   <input
-                    className="w-full rounded border px-2 py-1.5"
+                    className={INP}
                     placeholder="https://…"
                     value={headerMediaUrl}
                     onChange={(e) => setHeaderMediaUrl(e.target.value)}
@@ -535,29 +549,29 @@ export default function TemplatesPage() {
             </div>
             )}
 
-            <div className="block text-sm">
-              <span className="mb-1 flex items-center justify-between text-gray-600">
+            <div className="block">
+              <span className={`${LABEL} flex items-center justify-between`}>
                 <span>
                   {templateType === "CAROUSEL" ? (
                     "Bubble text (shown above the cards)"
                   ) : (
                     <>
                       Body{" "}
-                      <span className="text-gray-400">
+                      <span className="font-normal text-gray-400">
                         (use {"{{1}}"}, {"{{2}}"} for variables)
                       </span>
                     </>
                   )}
                 </span>
-                <span className="text-xs text-gray-400">
+                <span className="text-xs font-normal text-gray-400">
                   {body.length}/{BODY_MAX}
                 </span>
               </span>
-              <div className="mb-1 flex flex-wrap items-center gap-1">
+              <div className="mb-1.5 flex flex-wrap items-center gap-1">
                 <button
                   type="button"
                   onClick={() => applyFormat("*")}
-                  className="rounded border px-2 py-0.5 text-xs font-bold hover:bg-gray-50"
+                  className="grid h-7 w-7 place-items-center rounded border border-gray-200 bg-white text-xs font-bold text-gray-600 hover:bg-gray-50"
                   title="Bold"
                 >
                   B
@@ -565,7 +579,7 @@ export default function TemplatesPage() {
                 <button
                   type="button"
                   onClick={() => applyFormat("_")}
-                  className="rounded border px-2 py-0.5 text-xs italic hover:bg-gray-50"
+                  className="grid h-7 w-7 place-items-center rounded border border-gray-200 bg-white text-xs italic text-gray-600 hover:bg-gray-50"
                   title="Italic"
                 >
                   I
@@ -573,7 +587,7 @@ export default function TemplatesPage() {
                 <button
                   type="button"
                   onClick={() => applyFormat("~")}
-                  className="rounded border px-2 py-0.5 text-xs line-through hover:bg-gray-50"
+                  className="grid h-7 w-7 place-items-center rounded border border-gray-200 bg-white text-xs text-gray-600 line-through hover:bg-gray-50"
                   title="Strikethrough"
                 >
                   S
@@ -581,7 +595,7 @@ export default function TemplatesPage() {
                 <button
                   type="button"
                   onClick={() => applyFormat("```")}
-                  className="rounded border px-2 py-0.5 font-mono text-xs hover:bg-gray-50"
+                  className="grid h-7 w-7 place-items-center rounded border border-gray-200 bg-white font-mono text-xs text-gray-600 hover:bg-gray-50"
                   title="Monospace"
                 >
                   {"</>"}
@@ -590,7 +604,7 @@ export default function TemplatesPage() {
                 <button
                   type="button"
                   onClick={() => insertAtCursor(`{{${body.split("{{").length}}}`)}
-                  className="rounded border px-2 py-0.5 text-xs hover:bg-gray-50"
+                  className="rounded border border-gray-200 bg-white px-2 py-1 text-xs font-semibold text-gray-600 hover:bg-gray-50"
                   title="Insert variable"
                 >
                   + variable
@@ -608,7 +622,7 @@ export default function TemplatesPage() {
               </div>
               <textarea
                 ref={bodyRef}
-                className="w-full rounded border px-2 py-1.5"
+                className={`${INP} min-h-[96px] resize-y`}
                 rows={4}
                 maxLength={BODY_MAX}
                 value={body}
@@ -618,10 +632,10 @@ export default function TemplatesPage() {
 
             {templateType === "CAROUSEL" && (
               <div className="space-y-3">
-                <label className="text-sm">
-                  <span className="mb-1 block text-gray-600">Card media type</span>
+                <label className="block">
+                  <span className={LABEL}>Card media type</span>
                   <select
-                    className="w-40 rounded border px-2 py-1.5"
+                    className={`${INP} w-40`}
                     value={cardHeaderFormat}
                     onChange={(e) => setCardHeaderFormat(e.target.value as "IMAGE" | "VIDEO")}
                   >
@@ -631,60 +645,60 @@ export default function TemplatesPage() {
                 </label>
                 <div className="space-y-3">
                   {cards.map((card, ci) => (
-                    <div key={ci} className="rounded border p-3">
-                      <div className="mb-2 flex items-center justify-between">
-                        <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    <div key={ci} className="rounded-md border border-gray-200 bg-gray-50 p-3.5">
+                      <div className="mb-2.5 flex items-center justify-between">
+                        <span className="text-[11px] font-bold uppercase tracking-wide text-gray-500">
                           Card {ci + 1}
                         </span>
                         {cards.length > 2 && (
                           <button
                             type="button"
                             onClick={() => removeCard(ci)}
-                            className="text-xs text-red-600"
+                            className="text-xs font-semibold text-rose hover:underline"
                           >
                             remove card
                           </button>
                         )}
                       </div>
-                      <label className="mb-2 block text-sm">
-                        <span className="mb-1 block text-gray-600">
-                          Sample {cardHeaderFormat.toLowerCase()} URL
-                        </span>
+                      <label className="mb-2.5 block">
+                        <span className={LABEL}>Sample {cardHeaderFormat.toLowerCase()} URL</span>
                         <input
-                          className="w-full rounded border px-2 py-1 text-xs"
+                          className={INP}
                           placeholder="https://…"
                           value={card.mediaUrl}
                           onChange={(e) => setCard(ci, { mediaUrl: e.target.value })}
                         />
                       </label>
-                      <label className="mb-2 block text-sm">
-                        <span className="mb-1 block text-gray-600">Card text</span>
+                      <label className="mb-2.5 block">
+                        <span className={LABEL}>Card text</span>
                         <textarea
-                          className="w-full rounded border px-2 py-1 text-xs"
+                          className={`${INP} resize-y`}
                           rows={2}
                           value={card.body}
                           onChange={(e) => setCard(ci, { body: e.target.value })}
                         />
                       </label>
                       <div className="flex items-center justify-between">
-                        <span className="text-xs text-gray-500">Card buttons (max 2)</span>
+                        <span className="text-[12.5px] font-semibold text-gray-600">
+                          Card buttons (max 2)
+                        </span>
                         <button
                           type="button"
                           onClick={() => addCardButton(ci)}
                           disabled={card.buttons.length >= 2}
-                          className="rounded border px-2 py-0.5 text-xs text-gray-600 hover:bg-gray-50 disabled:opacity-40"
+                          className="rounded border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-40"
                         >
                           + button
                         </button>
                       </div>
                       {card.buttons.map((b, bi) => (
-                        <div key={bi} className="mt-1 flex flex-wrap items-center gap-2">
+                        <div key={bi} className="mt-1.5 flex flex-wrap items-center gap-2">
                           <select
                             value={b.type}
                             onChange={(e) =>
                               setCardButton(ci, bi, { type: e.target.value as ButtonType, value: "" })
                             }
-                            className="rounded border px-2 py-1 text-xs"
+                            className={`${INP} w-auto py-1.5 text-xs`}
                           >
                             <option value="QUICK_REPLY">Quick reply</option>
                             <option value="URL">Visit website (URL)</option>
@@ -694,14 +708,14 @@ export default function TemplatesPage() {
                             placeholder="Button text"
                             value={b.text}
                             onChange={(e) => setCardButton(ci, bi, { text: e.target.value })}
-                            className="w-28 rounded border px-2 py-1 text-xs"
+                            className={`${INP} w-28 py-1.5 text-xs`}
                           />
                           {b.type === "URL" && (
                             <input
                               placeholder="https://…"
                               value={b.value}
                               onChange={(e) => setCardButton(ci, bi, { value: e.target.value })}
-                              className="w-40 rounded border px-2 py-1 text-xs"
+                              className={`${INP} w-40 py-1.5 text-xs`}
                             />
                           )}
                           {b.type === "PHONE_NUMBER" && (
@@ -709,13 +723,13 @@ export default function TemplatesPage() {
                               placeholder="+9665XXXXXXXX"
                               value={b.value}
                               onChange={(e) => setCardButton(ci, bi, { value: e.target.value })}
-                              className="w-36 rounded border px-2 py-1 text-xs"
+                              className={`${INP} w-36 py-1.5 text-xs`}
                             />
                           )}
                           <button
                             type="button"
                             onClick={() => removeCardButton(ci, bi)}
-                            className="text-xs text-red-600"
+                            className="text-xs font-semibold text-rose hover:underline"
                           >
                             remove
                           </button>
@@ -728,7 +742,7 @@ export default function TemplatesPage() {
                   type="button"
                   onClick={addCard}
                   disabled={cards.length >= 10}
-                  className="rounded border px-3 py-1 text-xs text-gray-600 hover:bg-gray-50 disabled:opacity-40"
+                  className="rounded border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-40"
                 >
                   + add card ({cards.length}/10)
                 </button>
@@ -737,29 +751,29 @@ export default function TemplatesPage() {
 
             {templateType !== "CAROUSEL" && (
             <>
-            <label className="block text-sm">
-              <span className="mb-1 flex items-center justify-between text-gray-600">
+            <label className="block">
+              <span className={`${LABEL} flex items-center justify-between`}>
                 <span>Footer (optional)</span>
-                <span className="text-xs text-gray-400">
+                <span className="text-xs font-normal text-gray-400">
                   {footer.length}/{FOOTER_MAX}
                 </span>
               </span>
               <input
-                className="w-full rounded border px-2 py-1.5"
+                className={INP}
                 maxLength={FOOTER_MAX}
                 value={footer}
                 onChange={(e) => setFooter(e.target.value)}
               />
             </label>
 
-            <div className="text-sm">
-              <div className="mb-1 flex items-center justify-between">
-                <span className="text-gray-600">Buttons (optional, max 3)</span>
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className={`${LABEL} mb-0`}>Buttons (optional, max 3)</span>
                 <button
                   type="button"
                   onClick={addButton}
                   disabled={buttons.length >= 3}
-                  className="rounded border px-2 py-0.5 text-xs text-gray-600 hover:bg-gray-50 disabled:opacity-40"
+                  className="rounded border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-40"
                 >
                   + button
                 </button>
@@ -772,7 +786,7 @@ export default function TemplatesPage() {
                       onChange={(e) =>
                         setButton(i, { type: e.target.value as ButtonType, value: "" })
                       }
-                      className="rounded border px-2 py-1 text-xs"
+                      className={`${INP} w-auto py-1.5 text-xs`}
                     >
                       {(Object.keys(BUTTON_LABELS) as ButtonType[]).map((t) => (
                         <option key={t} value={t}>
@@ -785,7 +799,7 @@ export default function TemplatesPage() {
                         placeholder="Button text"
                         value={b.text}
                         onChange={(e) => setButton(i, { text: e.target.value })}
-                        className="w-32 rounded border px-2 py-1 text-xs"
+                        className={`${INP} w-32 py-1.5 text-xs`}
                       />
                     )}
                     {b.type === "URL" && (
@@ -793,7 +807,7 @@ export default function TemplatesPage() {
                         placeholder="https://…"
                         value={b.value}
                         onChange={(e) => setButton(i, { value: e.target.value })}
-                        className="w-48 rounded border px-2 py-1 text-xs"
+                        className={`${INP} w-48 py-1.5 text-xs`}
                       />
                     )}
                     {b.type === "PHONE_NUMBER" && (
@@ -801,7 +815,7 @@ export default function TemplatesPage() {
                         placeholder="+9665XXXXXXXX"
                         value={b.value}
                         onChange={(e) => setButton(i, { value: e.target.value })}
-                        className="w-40 rounded border px-2 py-1 text-xs"
+                        className={`${INP} w-40 py-1.5 text-xs`}
                       />
                     )}
                     {b.type === "COPY_CODE" && (
@@ -809,13 +823,13 @@ export default function TemplatesPage() {
                         placeholder="Coupon code e.g. SAVE20"
                         value={b.value}
                         onChange={(e) => setButton(i, { value: e.target.value })}
-                        className="w-48 rounded border px-2 py-1 text-xs"
+                        className={`${INP} w-48 py-1.5 text-xs`}
                       />
                     )}
                     <button
                       type="button"
                       onClick={() => removeButton(i)}
-                      className="text-xs text-red-600"
+                      className="text-xs font-semibold text-rose hover:underline"
                     >
                       remove
                     </button>
@@ -829,71 +843,93 @@ export default function TemplatesPage() {
             <button
               type="submit"
               disabled={busy}
-              className="rounded bg-brand px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+              className="rounded bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-strong disabled:opacity-40"
             >
               {busy ? "Saving…" : "Save draft"}
             </button>
           </div>
 
-          {/* Live preview */}
-          <div>
-            <p className="mb-1 text-xs uppercase tracking-wide text-gray-500">Preview</p>
-            <div className="rounded-lg border bg-[#e5ddd5] p-4">
-              <div className="ml-auto max-w-[260px] rounded-lg bg-white px-3 py-2 text-sm shadow">
-                {templateType === "LIMITED_TIME_OFFER" && (
-                  <div className="mb-2 rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-600">
-                    ⏳ {ltoText.trim() || "Limited-time offer"}
+          {/* Live preview — WhatsApp phone mockup */}
+          <div className="lg:sticky lg:top-4">
+            <div
+              className="rounded-[26px] border border-gray-200 p-3 shadow-md"
+              style={{ background: "oklch(0.93 0.012 150)" }}
+            >
+              <div className="flex h-5 justify-center">
+                <span className="h-1.5 w-[70px] rounded-full" style={{ background: "oklch(0.8 0.01 160)" }} />
+              </div>
+              <div
+                className="min-h-[360px] rounded-2xl p-3.5"
+                style={{
+                  background: "oklch(0.9 0.02 150)",
+                  backgroundImage: "radial-gradient(oklch(0.56 0.088 178 / 0.05) 1px, transparent 1px)",
+                  backgroundSize: "18px 18px",
+                }}
+              >
+                {templateType === "CAROUSEL" ? (
+                  <div className="flex gap-2 overflow-x-auto pb-1">
+                    {cards.map((card, ci) => (
+                      <div
+                        key={ci}
+                        className="w-[150px] shrink-0 rounded-xl bg-white p-2 text-[12.5px] shadow-sm"
+                      >
+                        <div className="mb-1.5 grid h-16 place-items-center rounded-md bg-gradient-to-br from-brand-soft to-amber-soft text-[11px] font-semibold text-brand-strong">
+                          {cardHeaderFormat}
+                        </div>
+                        <p className="whitespace-pre-wrap">{card.body || "Card text…"}</p>
+                        {card.buttons
+                          .filter((b) => b.text.trim())
+                          .map((b, bi) => (
+                            <div
+                              key={bi}
+                              className="mt-1 rounded-md bg-gray-100 py-1 text-center font-semibold text-brand-strong"
+                            >
+                              {b.text}
+                            </div>
+                          ))}
+                      </div>
+                    ))}
                   </div>
-                )}
-                {templateType !== "CAROUSEL" && headerType === "TEXT" && headerText.trim() && (
-                  <p className="mb-1 font-semibold">{headerText}</p>
-                )}
-                {templateType !== "CAROUSEL" && isMediaHeader(headerType) && (
-                  <div className="mb-2 flex h-20 items-center justify-center rounded bg-gray-100 text-xs uppercase tracking-wide text-gray-400">
-                    {headerType}
+                ) : (
+                  <div className="max-w-[230px] rounded-xl bg-white p-2.5 text-[13px] shadow-sm">
+                    {templateType === "LIMITED_TIME_OFFER" && (
+                      <div className="mb-2 rounded bg-rose-soft px-2 py-1 text-[11px] font-semibold text-rose">
+                        ⏳ {ltoText.trim() || "Limited-time offer"}
+                      </div>
+                    )}
+                    {headerType === "TEXT" && headerText.trim() && (
+                      <p className="mb-1 font-semibold">{headerText}</p>
+                    )}
+                    {isMediaHeader(headerType) && (
+                      <div className="mb-2 grid h-[110px] place-items-center rounded-md bg-gradient-to-br from-brand-soft to-amber-soft text-xs font-semibold text-brand-strong">
+                        ◦ {headerType} HEADER ◦
+                      </div>
+                    )}
+                    <p className="whitespace-pre-wrap leading-relaxed">{body || "Body text…"}</p>
+                    {footer.trim() && <p className="mt-1.5 text-[11px] text-gray-400">{footer}</p>}
+                    {buttons.filter(buttonValid).length > 0 && (
+                      <div className="mt-2 flex flex-col gap-1.5 border-t border-gray-200 pt-2">
+                        {buttons.filter(buttonValid).map((b, i) => (
+                          <div
+                            key={i}
+                            className="rounded-md bg-gray-100 py-1.5 text-center text-[12.5px] font-semibold text-brand-strong"
+                          >
+                            {b.type === "COPY_CODE"
+                              ? `📋 Copy offer code`
+                              : b.type === "PHONE_NUMBER"
+                                ? `📞 ${b.text}`
+                                : b.type === "URL"
+                                  ? `🔗 ${b.text}`
+                                  : b.text}
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                )}
-                <p className="whitespace-pre-wrap">{body || "Body text…"}</p>
-                {templateType !== "CAROUSEL" && footer.trim() && (
-                  <p className="mt-1 text-xs text-gray-400">{footer}</p>
                 )}
               </div>
-              {templateType === "CAROUSEL" && (
-                <div className="mt-1 flex gap-2 overflow-x-auto pb-1">
-                  {cards.map((card, ci) => (
-                    <div key={ci} className="w-36 shrink-0 rounded-lg bg-white p-2 text-xs shadow">
-                      <div className="mb-1 flex h-16 items-center justify-center rounded bg-gray-100 uppercase tracking-wide text-gray-400">
-                        {cardHeaderFormat}
-                      </div>
-                      <p className="whitespace-pre-wrap">{card.body || "Card text…"}</p>
-                      {card.buttons.filter((b) => b.text.trim()).map((b, bi) => (
-                        <div key={bi} className="mt-1 rounded bg-gray-50 py-1 text-center text-brand">
-                          {b.text}
-                        </div>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              )}
-              {templateType !== "CAROUSEL" && buttons.filter(buttonValid).length > 0 && (
-                <div className="mt-1 space-y-1">
-                  {buttons.filter(buttonValid).map((b, i) => (
-                    <div
-                      key={i}
-                      className="max-w-[260px] rounded-lg bg-white py-1.5 text-center text-sm text-brand shadow"
-                    >
-                      {b.type === "COPY_CODE"
-                        ? `📋 Copy offer code`
-                        : b.type === "PHONE_NUMBER"
-                          ? `📞 ${b.text}`
-                          : b.type === "URL"
-                            ? `🔗 ${b.text}`
-                            : b.text}
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
+            <p className="mt-3 text-center text-xs text-gray-500">Live preview · updates as you type</p>
           </div>
         </form>
       )}
@@ -901,41 +937,41 @@ export default function TemplatesPage() {
       {loading ? (
         <TableSkeleton rows={5} cols={6} />
       ) : (
-      <div className="overflow-hidden rounded-lg border bg-white shadow-sm">
+      <div className="overflow-hidden rounded-md border border-gray-200 bg-white shadow-sm">
         <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
-            <tr>
-              <th className="px-4 py-2 font-medium">Name</th>
-              <th className="px-4 py-2 font-medium">Language</th>
-              <th className="px-4 py-2 font-medium">Category</th>
-              <th className="px-4 py-2 font-medium">Event</th>
-              <th className="px-4 py-2 font-medium">Status</th>
-              <th className="px-4 py-2 font-medium text-right">Action</th>
+          <thead>
+            <tr className="bg-gray-100 text-left text-[11px] font-bold uppercase tracking-wide text-gray-500">
+              <th className="px-5 py-2.5 font-bold">Name</th>
+              <th className="px-5 py-2.5 font-bold">Language</th>
+              <th className="px-5 py-2.5 font-bold">Category</th>
+              <th className="px-5 py-2.5 font-bold">Event</th>
+              <th className="px-5 py-2.5 font-bold">Status</th>
+              <th className="px-5 py-2.5 text-right font-bold">Action</th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-3 text-gray-400">
-                  No templates yet.
+                <td colSpan={6} className="px-5 py-10 text-center text-gray-500">
+                  No templates yet. Create one with “New template”.
                 </td>
               </tr>
             )}
             {rows.map((t) => (
-              <tr key={t.id} className="border-t">
-                <td className="px-4 py-2 font-medium">{t.name}</td>
-                <td className="px-4 py-2 text-gray-500">{t.language}</td>
-                <td className="px-4 py-2 text-gray-500">{t.category}</td>
-                <td className="px-4 py-2 text-gray-500">{t.eventName ?? "Shared"}</td>
-                <td className="px-4 py-2">
+              <tr key={t.id} className="border-t border-gray-200 hover:bg-gray-50">
+                <td className="px-5 py-3 font-semibold text-gray-800">{t.name}</td>
+                <td className="px-5 py-3 text-gray-500">{t.language}</td>
+                <td className="px-5 py-3 text-gray-500">{t.category}</td>
+                <td className="px-5 py-3 text-gray-500">{t.eventName ?? "Shared"}</td>
+                <td className="px-5 py-3">
                   <StatusPill status={t.status} />
                 </td>
-                <td className="px-4 py-2 text-right">
+                <td className="px-5 py-3 text-right">
                   {(t.status === "DRAFT" || t.status === "REJECTED") && (
                     <button
                       onClick={() => submit(t.id)}
                       disabled={submitting === t.id}
-                      className="rounded border px-3 py-1 text-xs font-medium text-brand hover:bg-brand/5 disabled:opacity-40"
+                      className="rounded border border-gray-200 bg-white px-3 py-1 text-xs font-semibold text-brand-strong hover:bg-gray-50 disabled:opacity-40"
                     >
                       {submitting === t.id ? "Submitting…" : "Submit to Meta"}
                     </button>
