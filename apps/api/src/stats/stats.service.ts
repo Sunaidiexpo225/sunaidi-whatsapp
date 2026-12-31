@@ -1,6 +1,12 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { type PrismaClient } from "@sunaidi/db";
 import { PRISMA } from "../db/prisma.module";
+import { CacheService } from "../cache/cache.service";
+
+// The dashboard runs ~9 aggregate queries; cache the whole summary briefly so
+// repeated loads and multiple agents don't re-run them every time.
+const DASHBOARD_CACHE_KEY = "stats:dashboard";
+const DASHBOARD_TTL_SECONDS = 20;
 
 export interface DashboardSummary {
   conversations: { total: number; open: number; pending: number; resolved: number };
@@ -47,9 +53,21 @@ function total(map: Record<string, number>): number {
 
 @Injectable()
 export class StatsService {
-  constructor(@Inject(PRISMA) private readonly prisma: PrismaClient) {}
+  constructor(
+    @Inject(PRISMA) private readonly prisma: PrismaClient,
+    @Optional() private readonly cache?: CacheService,
+  ) {}
 
   async getDashboard(): Promise<DashboardSummary> {
+    if (this.cache) {
+      return this.cache.wrap(DASHBOARD_CACHE_KEY, DASHBOARD_TTL_SECONDS, () =>
+        this.computeDashboard(),
+      );
+    }
+    return this.computeDashboard();
+  }
+
+  private async computeDashboard(): Promise<DashboardSummary> {
     const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
     const [

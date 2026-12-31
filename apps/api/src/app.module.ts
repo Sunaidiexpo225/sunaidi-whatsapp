@@ -3,6 +3,7 @@ import { ConfigModule } from "@nestjs/config";
 import { validateEnv } from "./config/env";
 import { PrismaModule } from "./db/prisma.module";
 import { QueueModule } from "./queue/queue.module";
+import { CacheModule } from "./cache/cache.module";
 import { HealthController } from "./health/health.controller";
 import { AutomationsModule } from "./automations/automations.module";
 import { CampaignModule } from "./campaign/campaign.module";
@@ -25,6 +26,7 @@ import { WhatsappModule } from "./whatsapp/whatsapp.module";
     }),
     PrismaModule,
     QueueModule,
+    CacheModule,
     WhatsappModule,
     InboxModule,
     OutboundModule,
