@@ -13,6 +13,10 @@ export const envSchema = z.object({
   WHATSAPP_ACCESS_TOKEN: z.string().min(1),
   WHATSAPP_WEBHOOK_VERIFY_TOKEN: z.string().min(1),
   WHATSAPP_APP_SECRET: z.string().min(1),
+  // Meta App ID — needed to upload sample media for image/video/document
+  // template headers via the Resumable Upload API. Optional until you create a
+  // media-header template.
+  WHATSAPP_APP_ID: z.string().default(""),
 
   // Shared secret VDMS (and other internal callers) present on x-api-key when
   // asking us to send templates/badges.

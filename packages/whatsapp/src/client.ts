@@ -63,6 +63,67 @@ export class WhatsAppClient {
     return { id: json.id, status: json.status ?? "PENDING", category: json.category ?? def.category };
   }
 
+  /**
+   * Upload a sample media file via Meta's Resumable Upload API and return its
+   * file handle, which a media-header template needs as example.header_handle.
+   * Fetches the file from `fileUrl`, creates an upload session on the app, then
+   * uploads the bytes. See https://developers.facebook.com/docs/graph-api/guides/upload.
+   */
+  async uploadResumable(params: { appId: string; fileUrl: string }): Promise<string> {
+    const token = this.config.accessToken;
+    const version = this.config.graphApiVersion;
+
+    const fileRes = await fetch(params.fileUrl);
+    if (!fileRes.ok) {
+      throw new WhatsAppApiError(
+        `Could not fetch the sample media (${fileRes.status})`,
+        fileRes.status,
+      );
+    }
+    const contentType = fileRes.headers.get("content-type") ?? "application/octet-stream";
+    const bytes = Buffer.from(await fileRes.arrayBuffer());
+
+    // 1. Start an upload session on the app.
+    const sessionUrl =
+      `${this.baseUrl}/${version}/${params.appId}/uploads` +
+      `?file_length=${bytes.length}` +
+      `&file_type=${encodeURIComponent(contentType)}` +
+      `&access_token=${encodeURIComponent(token)}`;
+    const sessionRes = await fetch(sessionUrl, { method: "POST" });
+    const session = (await sessionRes.json().catch(() => ({}))) as {
+      id?: string;
+      error?: { message?: string; code?: number };
+    };
+    if (!sessionRes.ok || !session.id) {
+      throw new WhatsAppApiError(
+        session.error?.message ?? "Could not start the media upload session",
+        sessionRes.status,
+        session.error?.code,
+        session.error,
+      );
+    }
+
+    // 2. Upload the bytes; Meta returns the file handle as `h`.
+    const uploadRes = await fetch(`${this.baseUrl}/${version}/${session.id}`, {
+      method: "POST",
+      headers: { Authorization: `OAuth ${token}`, file_offset: "0" },
+      body: new Uint8Array(bytes),
+    });
+    const upload = (await uploadRes.json().catch(() => ({}))) as {
+      h?: string;
+      error?: { message?: string; code?: number };
+    };
+    if (!uploadRes.ok || !upload.h) {
+      throw new WhatsAppApiError(
+        upload.error?.message ?? "Media upload failed",
+        uploadRes.status,
+        upload.error?.code,
+        upload.error,
+      );
+    }
+    return upload.h;
+  }
+
   private toGraphBody(message: OutboundMessage): Record<string, unknown> {
     const base = { messaging_product: "whatsapp", to: message.to };
     switch (message.type) {

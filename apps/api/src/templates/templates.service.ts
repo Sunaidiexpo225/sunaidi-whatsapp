@@ -4,8 +4,10 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { Prisma, TemplateStatus, type PrismaClient, type TemplateCategory } from "@sunaidi/db";
 import { WhatsAppApiError, WhatsAppClient } from "@sunaidi/whatsapp";
+import type { Env } from "../config/env";
 import { PRISMA } from "../db/prisma.module";
 
 export interface TemplateRow {
@@ -28,7 +30,49 @@ export interface CreateTemplateInput {
 
 @Injectable()
 export class TemplatesService {
-  constructor(@Inject(PRISMA) private readonly prisma: PrismaClient) {}
+  constructor(
+    @Inject(PRISMA) private readonly prisma: PrismaClient,
+    private readonly config: ConfigService<Env, true>,
+  ) {}
+
+  /** Replace any media-header example.header_url with a Meta file handle by
+   * uploading the sample. Returns the components Meta expects. Leaves non-media
+   * and already-handled headers untouched. */
+  private async resolveMediaHeaders(components: unknown[], client: WhatsAppClient): Promise<unknown[]> {
+    const MEDIA = new Set(["IMAGE", "VIDEO", "DOCUMENT"]);
+    const out: unknown[] = [];
+    for (const raw of components) {
+      const c = raw as {
+        type?: string;
+        format?: string;
+        example?: { header_url?: string[]; header_handle?: string[] };
+      };
+      if (
+        c?.type === "HEADER" &&
+        typeof c.format === "string" &&
+        MEDIA.has(c.format) &&
+        c.example?.header_url?.[0] &&
+        !c.example?.header_handle
+      ) {
+        const appId = this.config.get("WHATSAPP_APP_ID", { infer: true });
+        if (!appId) {
+          throw new BadRequestException(
+            "Set WHATSAPP_APP_ID to submit a media-header template (needed to upload the sample media to Meta).",
+          );
+        }
+        const handle = await client.uploadResumable({
+          appId,
+          fileUrl: c.example.header_url[0],
+        });
+        const { example, ...rest } = c;
+        void example;
+        out.push({ ...rest, example: { header_handle: [handle] } });
+      } else {
+        out.push(raw);
+      }
+    }
+    return out;
+  }
 
   async list(): Promise<TemplateRow[]> {
     const templates = await this.prisma.messageTemplate.findMany({
@@ -108,7 +152,9 @@ export class TemplatesService {
       throw new BadRequestException("That event has no connected WhatsApp number yet");
     }
 
-    const components = Array.isArray(template.components) ? (template.components as unknown[]) : [];
+    const rawComponents = Array.isArray(template.components)
+      ? (template.components as unknown[])
+      : [];
     const client = new WhatsAppClient({
       accessToken: phone.accessToken,
       graphApiVersion: phone.graphApiVersion,
@@ -116,6 +162,8 @@ export class TemplatesService {
 
     let metaId: string;
     try {
+      // Upload any media-header sample to Meta and swap header_url → header_handle.
+      const components = await this.resolveMediaHeaders(rawComponents, client);
       const created = await client.createMessageTemplate(phone.wabaId, {
         name: template.name,
         language: template.language,

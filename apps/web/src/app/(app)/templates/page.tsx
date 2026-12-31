@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type EventSummary, type TemplateRow } from "@/lib/api";
 import { PageShell } from "@/components/page-shell";
 
@@ -17,17 +17,47 @@ function StatusPill({ status }: { status: string }) {
 }
 
 const CATEGORIES = ["MARKETING", "UTILITY", "AUTHENTICATION"] as const;
-type HeaderType = "NONE" | "TEXT";
+const MEDIA_FORMATS = ["IMAGE", "VIDEO", "DOCUMENT"] as const;
+type HeaderType = "NONE" | "TEXT" | (typeof MEDIA_FORMATS)[number];
+
+const BODY_MAX = 1024;
+const FOOTER_MAX = 60;
+const HEADER_TEXT_MAX = 60;
+
+type ButtonType = "QUICK_REPLY" | "URL" | "PHONE_NUMBER" | "COPY_CODE";
 interface ButtonDraft {
-  type: "QUICK_REPLY" | "URL";
+  type: ButtonType;
   text: string;
-  url: string;
+  // Holds the URL, phone number, or coupon code depending on `type`.
+  value: string;
 }
 
-// Build the Meta "components" array from the structured builder fields.
+const BUTTON_LABELS: Record<ButtonType, string> = {
+  QUICK_REPLY: "Quick reply",
+  URL: "Visit website (URL)",
+  PHONE_NUMBER: "Call phone number",
+  COPY_CODE: "Copy offer code",
+};
+
+function isMediaHeader(t: HeaderType): t is (typeof MEDIA_FORMATS)[number] {
+  return (MEDIA_FORMATS as readonly string[]).includes(t);
+}
+
+/** A button draft is complete enough to submit. COPY_CODE needs only a code;
+ * the others need their text, plus a value for everything but Quick reply. */
+function buttonValid(b: ButtonDraft): boolean {
+  if (b.type === "COPY_CODE") return b.value.trim().length > 0;
+  if (b.type === "QUICK_REPLY") return b.text.trim().length > 0;
+  return b.text.trim().length > 0 && b.value.trim().length > 0;
+}
+
+// Build the Meta "components" array from the structured builder fields. For a
+// media header we stash the sample under example.header_url (our own key); the
+// API uploads it to Meta and swaps in header_handle at submit time.
 function buildComponents(
   headerType: HeaderType,
   headerText: string,
+  headerMediaUrl: string,
   body: string,
   footer: string,
   buttons: ButtonDraft[],
@@ -35,18 +65,31 @@ function buildComponents(
   const components: unknown[] = [];
   if (headerType === "TEXT" && headerText.trim()) {
     components.push({ type: "HEADER", format: "TEXT", text: headerText.trim() });
+  } else if (isMediaHeader(headerType)) {
+    components.push({
+      type: "HEADER",
+      format: headerType,
+      ...(headerMediaUrl.trim() ? { example: { header_url: [headerMediaUrl.trim()] } } : {}),
+    });
   }
   components.push({ type: "BODY", text: body.trim() });
   if (footer.trim()) components.push({ type: "FOOTER", text: footer.trim() });
-  const valid = buttons.filter((b) => b.text.trim() && (b.type === "QUICK_REPLY" || b.url.trim()));
+  const valid = buttons.filter(buttonValid);
   if (valid.length) {
     components.push({
       type: "BUTTONS",
-      buttons: valid.map((b) =>
-        b.type === "URL"
-          ? { type: "URL", text: b.text.trim(), url: b.url.trim() }
-          : { type: "QUICK_REPLY", text: b.text.trim() },
-      ),
+      buttons: valid.map((b) => {
+        switch (b.type) {
+          case "URL":
+            return { type: "URL", text: b.text.trim(), url: b.value.trim() };
+          case "PHONE_NUMBER":
+            return { type: "PHONE_NUMBER", text: b.text.trim(), phone_number: b.value.trim() };
+          case "COPY_CODE":
+            return { type: "COPY_CODE", example: b.value.trim() };
+          default:
+            return { type: "QUICK_REPLY", text: b.text.trim() };
+        }
+      }),
     });
   }
   return components;
@@ -68,9 +111,11 @@ export default function TemplatesPage() {
   const [eventId, setEventId] = useState("");
   const [headerType, setHeaderType] = useState<HeaderType>("NONE");
   const [headerText, setHeaderText] = useState("");
+  const [headerMediaUrl, setHeaderMediaUrl] = useState("");
   const [body, setBody] = useState("Hello {{1}}, …");
   const [footer, setFooter] = useState("");
   const [buttons, setButtons] = useState<ButtonDraft[]>([]);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
 
   const load = useCallback(() => {
     api.listTemplates().then(setRows).catch((e) => setError(String(e)));
@@ -83,13 +128,43 @@ export default function TemplatesPage() {
 
   function addButton() {
     if (buttons.length >= 3) return;
-    setButtons((b) => [...b, { type: "QUICK_REPLY", text: "", url: "" }]);
+    setButtons((b) => [...b, { type: "QUICK_REPLY", text: "", value: "" }]);
   }
   function setButton(i: number, patch: Partial<ButtonDraft>) {
     setButtons((b) => b.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   }
   function removeButton(i: number) {
     setButtons((b) => b.filter((_, j) => j !== i));
+  }
+
+  // Wrap the current body selection in WhatsApp markdown (*, _, ~, ```), or
+  // insert the marker pair at the cursor when nothing is selected.
+  function applyFormat(marker: string) {
+    const el = bodyRef.current;
+    if (!el) return;
+    const start = el.selectionStart ?? body.length;
+    const end = el.selectionEnd ?? body.length;
+    const selected = body.slice(start, end);
+    const next = `${body.slice(0, start)}${marker}${selected}${marker}${body.slice(end)}`;
+    setBody(next);
+    requestAnimationFrame(() => {
+      el.focus();
+      const caret = start + marker.length + selected.length;
+      el.setSelectionRange(caret, caret);
+    });
+  }
+
+  function insertAtCursor(text: string) {
+    const el = bodyRef.current;
+    const start = el?.selectionStart ?? body.length;
+    const end = el?.selectionEnd ?? body.length;
+    setBody(`${body.slice(0, start)}${text}${body.slice(end)}`);
+    requestAnimationFrame(() => {
+      if (!el) return;
+      el.focus();
+      const caret = start + text.length;
+      el.setSelectionRange(caret, caret);
+    });
   }
 
   async function create(e: React.FormEvent) {
@@ -106,11 +181,12 @@ export default function TemplatesPage() {
         language: language.trim(),
         category,
         eventId: eventId || undefined,
-        components: buildComponents(headerType, headerText, body, footer, buttons),
+        components: buildComponents(headerType, headerText, headerMediaUrl, body, footer, buttons),
       });
       setShowForm(false);
       setName("");
       setHeaderText("");
+      setHeaderMediaUrl("");
       setFooter("");
       setButtons([]);
       setNotice("Draft saved. Review it, then Submit to Meta for approval.");
@@ -216,36 +292,125 @@ export default function TemplatesPage() {
                 >
                   <option value="NONE">None</option>
                   <option value="TEXT">Text</option>
+                  <option value="IMAGE">Image</option>
+                  <option value="VIDEO">Video</option>
+                  <option value="DOCUMENT">Document</option>
                 </select>
               </label>
               {headerType === "TEXT" && (
                 <label className="text-sm">
-                  <span className="mb-1 block text-gray-600">Header text</span>
+                  <span className="mb-1 flex items-center justify-between text-gray-600">
+                    <span>Header text</span>
+                    <span className="text-xs text-gray-400">
+                      {headerText.length}/{HEADER_TEXT_MAX}
+                    </span>
+                  </span>
                   <input
                     className="w-full rounded border px-2 py-1.5"
+                    maxLength={HEADER_TEXT_MAX}
                     value={headerText}
                     onChange={(e) => setHeaderText(e.target.value)}
                   />
                 </label>
               )}
+              {isMediaHeader(headerType) && (
+                <label className="text-sm">
+                  <span className="mb-1 block text-gray-600">
+                    Sample {headerType.toLowerCase()} URL
+                    <span className="text-gray-400"> (used for Meta approval)</span>
+                  </span>
+                  <input
+                    className="w-full rounded border px-2 py-1.5"
+                    placeholder="https://…"
+                    value={headerMediaUrl}
+                    onChange={(e) => setHeaderMediaUrl(e.target.value)}
+                  />
+                </label>
+              )}
             </div>
 
-            <label className="block text-sm">
-              <span className="mb-1 block text-gray-600">
-                Body <span className="text-gray-400">(use {"{{1}}"}, {"{{2}}"} for variables)</span>
+            <div className="block text-sm">
+              <span className="mb-1 flex items-center justify-between text-gray-600">
+                <span>
+                  Body <span className="text-gray-400">(use {"{{1}}"}, {"{{2}}"} for variables)</span>
+                </span>
+                <span className="text-xs text-gray-400">
+                  {body.length}/{BODY_MAX}
+                </span>
               </span>
+              <div className="mb-1 flex flex-wrap items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => applyFormat("*")}
+                  className="rounded border px-2 py-0.5 text-xs font-bold hover:bg-gray-50"
+                  title="Bold"
+                >
+                  B
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyFormat("_")}
+                  className="rounded border px-2 py-0.5 text-xs italic hover:bg-gray-50"
+                  title="Italic"
+                >
+                  I
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyFormat("~")}
+                  className="rounded border px-2 py-0.5 text-xs line-through hover:bg-gray-50"
+                  title="Strikethrough"
+                >
+                  S
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyFormat("```")}
+                  className="rounded border px-2 py-0.5 font-mono text-xs hover:bg-gray-50"
+                  title="Monospace"
+                >
+                  {"</>"}
+                </button>
+                <span className="mx-1 text-gray-300">|</span>
+                <button
+                  type="button"
+                  onClick={() => insertAtCursor(`{{${body.split("{{").length}}}`)}
+                  className="rounded border px-2 py-0.5 text-xs hover:bg-gray-50"
+                  title="Insert variable"
+                >
+                  + variable
+                </button>
+                {["👍", "🎉", "😊", "🙏", "🔥", "✅"].map((emo) => (
+                  <button
+                    key={emo}
+                    type="button"
+                    onClick={() => insertAtCursor(emo)}
+                    className="rounded px-1 py-0.5 text-sm hover:bg-gray-100"
+                  >
+                    {emo}
+                  </button>
+                ))}
+              </div>
               <textarea
+                ref={bodyRef}
                 className="w-full rounded border px-2 py-1.5"
                 rows={4}
+                maxLength={BODY_MAX}
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
               />
-            </label>
+            </div>
 
             <label className="block text-sm">
-              <span className="mb-1 block text-gray-600">Footer (optional)</span>
+              <span className="mb-1 flex items-center justify-between text-gray-600">
+                <span>Footer (optional)</span>
+                <span className="text-xs text-gray-400">
+                  {footer.length}/{FOOTER_MAX}
+                </span>
+              </span>
               <input
                 className="w-full rounded border px-2 py-1.5"
+                maxLength={FOOTER_MAX}
                 value={footer}
                 onChange={(e) => setFooter(e.target.value)}
               />
@@ -268,23 +433,46 @@ export default function TemplatesPage() {
                   <div key={i} className="flex flex-wrap items-center gap-2">
                     <select
                       value={b.type}
-                      onChange={(e) => setButton(i, { type: e.target.value as ButtonDraft["type"] })}
+                      onChange={(e) =>
+                        setButton(i, { type: e.target.value as ButtonType, value: "" })
+                      }
                       className="rounded border px-2 py-1 text-xs"
                     >
-                      <option value="QUICK_REPLY">Quick reply</option>
-                      <option value="URL">URL</option>
+                      {(Object.keys(BUTTON_LABELS) as ButtonType[]).map((t) => (
+                        <option key={t} value={t}>
+                          {BUTTON_LABELS[t]}
+                        </option>
+                      ))}
                     </select>
-                    <input
-                      placeholder="Button text"
-                      value={b.text}
-                      onChange={(e) => setButton(i, { text: e.target.value })}
-                      className="w-32 rounded border px-2 py-1 text-xs"
-                    />
+                    {b.type !== "COPY_CODE" && (
+                      <input
+                        placeholder="Button text"
+                        value={b.text}
+                        onChange={(e) => setButton(i, { text: e.target.value })}
+                        className="w-32 rounded border px-2 py-1 text-xs"
+                      />
+                    )}
                     {b.type === "URL" && (
                       <input
                         placeholder="https://…"
-                        value={b.url}
-                        onChange={(e) => setButton(i, { url: e.target.value })}
+                        value={b.value}
+                        onChange={(e) => setButton(i, { value: e.target.value })}
+                        className="w-48 rounded border px-2 py-1 text-xs"
+                      />
+                    )}
+                    {b.type === "PHONE_NUMBER" && (
+                      <input
+                        placeholder="+9665XXXXXXXX"
+                        value={b.value}
+                        onChange={(e) => setButton(i, { value: e.target.value })}
+                        className="w-40 rounded border px-2 py-1 text-xs"
+                      />
+                    )}
+                    {b.type === "COPY_CODE" && (
+                      <input
+                        placeholder="Coupon code e.g. SAVE20"
+                        value={b.value}
+                        onChange={(e) => setButton(i, { value: e.target.value })}
                         className="w-48 rounded border px-2 py-1 text-xs"
                       />
                     )}
@@ -317,21 +505,30 @@ export default function TemplatesPage() {
                 {headerType === "TEXT" && headerText.trim() && (
                   <p className="mb-1 font-semibold">{headerText}</p>
                 )}
+                {isMediaHeader(headerType) && (
+                  <div className="mb-2 flex h-20 items-center justify-center rounded bg-gray-100 text-xs uppercase tracking-wide text-gray-400">
+                    {headerType}
+                  </div>
+                )}
                 <p className="whitespace-pre-wrap">{body || "Body text…"}</p>
                 {footer.trim() && <p className="mt-1 text-xs text-gray-400">{footer}</p>}
               </div>
-              {buttons.filter((b) => b.text.trim()).length > 0 && (
+              {buttons.filter(buttonValid).length > 0 && (
                 <div className="mt-1 space-y-1">
-                  {buttons
-                    .filter((b) => b.text.trim())
-                    .map((b, i) => (
-                      <div
-                        key={i}
-                        className="max-w-[260px] rounded-lg bg-white py-1.5 text-center text-sm text-brand shadow"
-                      >
-                        {b.text}
-                      </div>
-                    ))}
+                  {buttons.filter(buttonValid).map((b, i) => (
+                    <div
+                      key={i}
+                      className="max-w-[260px] rounded-lg bg-white py-1.5 text-center text-sm text-brand shadow"
+                    >
+                      {b.type === "COPY_CODE"
+                        ? `📋 Copy offer code`
+                        : b.type === "PHONE_NUMBER"
+                          ? `📞 ${b.text}`
+                          : b.type === "URL"
+                            ? `🔗 ${b.text}`
+                            : b.text}
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
