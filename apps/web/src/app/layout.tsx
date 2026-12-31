@@ -1,17 +1,20 @@
 import type { Metadata } from "next";
-import { Hanken_Grotesk, Schibsted_Grotesk } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const ui = Hanken_Grotesk({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+// Self-hosted to avoid a build-time fetch to Google Fonts, which is flaky on
+// CI runners (next/font/google throws and fails the whole build). These are the
+// latin-subset variable woff2 files for Hanken Grotesk and Schibsted Grotesk.
+const ui = localFont({
+  src: "./fonts/hanken-grotesk-latin.woff2",
+  weight: "400 700",
   variable: "--font-ui",
   display: "swap",
 });
 
-const display = Schibsted_Grotesk({
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
+const display = localFont({
+  src: "./fonts/schibsted-grotesk-latin.woff2",
+  weight: "500 800",
   variable: "--font-display",
   display: "swap",
 });
