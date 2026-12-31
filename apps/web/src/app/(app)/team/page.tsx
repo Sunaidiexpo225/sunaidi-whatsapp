@@ -15,11 +15,15 @@ const ROLES: UserRole[] = ["ADMIN", "SUPERVISOR", "AGENT"];
 function RolePill({ role }: { role: UserRole }) {
   const color =
     role === "ADMIN"
-      ? "bg-purple-100 text-purple-700"
+      ? "bg-violet-soft text-violet-500"
       : role === "SUPERVISOR"
-        ? "bg-blue-100 text-blue-700"
+        ? "bg-brand-soft text-brand-strong"
         : "bg-gray-100 text-gray-600";
-  return <span className={`rounded px-2 py-0.5 text-xs ${color}`}>{role.toLowerCase()}</span>;
+  return (
+    <span className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${color}`}>
+      {role.toLowerCase()}
+    </span>
+  );
 }
 
 export default function TeamPage() {
@@ -116,7 +120,7 @@ export default function TeamPage() {
 
   return (
     <PageShell title="Team">
-      {error && <div className="mb-4 rounded bg-red-50 px-4 py-2 text-sm text-red-700">{error}</div>}
+      {error && <div className="mb-4 rounded-md border border-rose/30 bg-rose-soft px-4 py-2.5 text-sm text-rose">{error}</div>}
 
       <div className="grid gap-8 lg:grid-cols-2">
         {/* Agents / roles */}
@@ -127,7 +131,7 @@ export default function TeamPage() {
 
           <form
             onSubmit={invite}
-            className="mb-4 space-y-3 rounded-lg border bg-white p-4 shadow-sm"
+            className="mb-4 space-y-4 rounded-md border border-gray-200 bg-white p-6 shadow-sm"
           >
             <div className="grid gap-3 sm:grid-cols-2">
               <input
@@ -159,7 +163,7 @@ export default function TeamPage() {
               <button
                 type="submit"
                 disabled={invBusy}
-                className="rounded bg-brand px-4 py-1.5 text-sm font-medium text-white disabled:opacity-40"
+                className="rounded bg-brand px-4 py-1.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-strong disabled:opacity-40"
               >
                 {invBusy ? "Adding…" : "Add agent"}
               </button>
@@ -173,28 +177,28 @@ export default function TeamPage() {
           {loading ? (
             <TableSkeleton rows={4} cols={3} />
           ) : (
-          <div className="overflow-hidden rounded-lg border bg-white shadow-sm">
+          <div className="overflow-hidden rounded-md border border-gray-200 bg-white shadow-sm">
             <table className="w-full text-sm">
-              <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+              <thead className="bg-gray-100 text-left text-[11px] font-bold uppercase tracking-wide text-gray-500">
                 <tr>
-                  <th className="px-4 py-2 font-medium">Name</th>
-                  <th className="px-4 py-2 font-medium">Email</th>
-                  <th className="px-4 py-2 font-medium">Role</th>
+                  <th className="px-5 py-2.5 font-bold">Name</th>
+                  <th className="px-5 py-2.5 font-bold">Email</th>
+                  <th className="px-5 py-2.5 font-bold">Role</th>
                 </tr>
               </thead>
               <tbody>
                 {users.length === 0 && (
                   <tr>
-                    <td colSpan={3} className="px-4 py-3 text-gray-400">
+                    <td colSpan={3} className="px-5 py-10 text-center text-gray-500">
                       No agents yet.
                     </td>
                   </tr>
                 )}
                 {users.map((u) => (
-                  <tr key={u.id} className="border-t">
-                    <td className="px-4 py-2 font-medium">{u.name ?? "—"}</td>
-                    <td className="px-4 py-2 text-gray-500">{u.email}</td>
-                    <td className="px-4 py-2">
+                  <tr key={u.id} className="border-t border-gray-200 hover:bg-gray-50">
+                    <td className="px-5 py-3 font-medium">{u.name ?? "—"}</td>
+                    <td className="px-5 py-3 text-gray-500">{u.email}</td>
+                    <td className="px-5 py-3">
                       <select
                         value={u.role}
                         onChange={(e) => changeRole(u.id, e.target.value as UserRole)}
@@ -223,16 +227,16 @@ export default function TeamPage() {
 
           <form
             onSubmit={addReply}
-            className="mb-4 space-y-3 rounded-lg border bg-white p-4 shadow-sm"
+            className="mb-4 space-y-4 rounded-md border border-gray-200 bg-white p-6 shadow-sm"
           >
             <input
-              className="w-full rounded border px-2 py-1.5 text-sm"
+              className="w-full rounded border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-ring text-sm"
               placeholder="Title (e.g. Opening hours)"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
             />
             <textarea
-              className="w-full rounded border px-2 py-1.5 text-sm"
+              className="w-full rounded border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-ring text-sm"
               rows={3}
               placeholder="Reply text agents can insert…"
               value={body}
@@ -241,7 +245,7 @@ export default function TeamPage() {
             <button
               type="submit"
               disabled={crBusy}
-              className="rounded bg-brand px-4 py-1.5 text-sm font-medium text-white disabled:opacity-40"
+              className="rounded bg-brand px-4 py-1.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-strong disabled:opacity-40"
             >
               {crBusy ? "Saving…" : "Add canned reply"}
             </button>
@@ -249,14 +253,14 @@ export default function TeamPage() {
 
           <div className="space-y-2">
             {replies.length === 0 && (
-              <p className="rounded-lg border bg-white px-4 py-3 text-sm text-gray-400 shadow-sm">
+              <p className="rounded-md border border-gray-200 bg-white px-4 py-3 text-sm text-gray-500 shadow-sm">
                 No canned replies yet.
               </p>
             )}
             {replies.map((r) => (
               <div
                 key={r.id}
-                className="flex items-start justify-between rounded-lg border bg-white px-4 py-3 shadow-sm"
+                className="flex items-start justify-between rounded-md border border-gray-200 bg-white px-4 py-3 shadow-sm"
               >
                 <div className="min-w-0">
                   <p className="text-sm font-medium">{r.title}</p>
@@ -264,7 +268,7 @@ export default function TeamPage() {
                 </div>
                 <button
                   onClick={() => removeReply(r.id)}
-                  className="ml-3 shrink-0 rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50"
+                  className="ml-3 shrink-0 rounded px-2 py-1 text-xs font-semibold text-rose hover:bg-rose-soft"
                 >
                   Delete
                 </button>

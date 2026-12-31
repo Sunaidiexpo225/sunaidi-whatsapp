@@ -100,7 +100,7 @@ function RuleEditor({
             Trigger keywords <span className="text-gray-400">(comma separated)</span>
           </span>
           <input
-            className="w-full rounded border px-2 py-1.5"
+            className="w-full rounded border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-ring"
             placeholder="price, cost, how much"
             value={keywords}
             onChange={(e) => setKeywords(e.target.value)}
@@ -114,7 +114,7 @@ function RuleEditor({
             <span className="mb-1 block text-gray-600">After</span>
             <input
               type="time"
-              className="rounded border px-2 py-1.5"
+              className="rounded border border-gray-200 px-2 py-1.5 text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-ring"
               value={startHour}
               onChange={(e) => setStartHour(e.target.value)}
             />
@@ -123,7 +123,7 @@ function RuleEditor({
             <span className="mb-1 block text-gray-600">Until</span>
             <input
               type="time"
-              className="rounded border px-2 py-1.5"
+              className="rounded border border-gray-200 px-2 py-1.5 text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-ring"
               value={endHour}
               onChange={(e) => setEndHour(e.target.value)}
             />
@@ -140,7 +140,7 @@ function RuleEditor({
         <label className="block text-sm">
           <span className="mb-1 block text-gray-600">Auto-reply message</span>
           <textarea
-            className="w-full rounded border px-2 py-1.5"
+            className="w-full rounded border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-ring"
             rows={3}
             placeholder="Thanks for your message! We'll reply during working hours."
             value={reply}
@@ -152,7 +152,7 @@ function RuleEditor({
       <button
         onClick={save}
         disabled={busy}
-        className="rounded bg-brand px-4 py-1.5 text-sm font-medium text-white disabled:opacity-40"
+        className="rounded bg-brand px-4 py-1.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-strong disabled:opacity-40"
       >
         {busy ? "Saving…" : "Save rule"}
       </button>
@@ -227,21 +227,21 @@ export default function AutomationsPage() {
       actions={
         <button
           onClick={() => setShowForm((v) => !v)}
-          className="rounded bg-brand px-3 py-1.5 text-sm font-medium text-white"
+          className="rounded bg-brand px-3.5 py-1.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-strong"
         >
           {showForm ? "Close" : "New automation"}
         </button>
       }
     >
-      {error && <div className="mb-4 rounded bg-red-50 px-4 py-2 text-sm text-red-700">{error}</div>}
+      {error && <div className="mb-4 rounded-md border border-rose/30 bg-rose-soft px-4 py-2.5 text-sm text-rose">{error}</div>}
 
       {showForm && (
-        <form onSubmit={create} className="mb-6 space-y-3 rounded-lg border bg-white p-4 shadow-sm">
+        <form onSubmit={create} className="mb-6 space-y-4 rounded-md border border-gray-200 bg-white p-6 shadow-sm">
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="text-sm">
               <span className="mb-1 block text-gray-600">Name</span>
               <input
-                className="w-full rounded border px-2 py-1.5"
+                className="w-full rounded border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-ring"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
@@ -249,7 +249,7 @@ export default function AutomationsPage() {
             <label className="text-sm">
               <span className="mb-1 block text-gray-600">Trigger</span>
               <select
-                className="w-full rounded border px-2 py-1.5"
+                className="w-full rounded border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-ring"
                 value={trigger}
                 onChange={(e) => setTrigger(e.target.value)}
               >
@@ -263,7 +263,7 @@ export default function AutomationsPage() {
             <label className="text-sm">
               <span className="mb-1 block text-gray-600">Event (optional)</span>
               <select
-                className="w-full rounded border px-2 py-1.5"
+                className="w-full rounded border border-gray-200 px-3 py-2 text-sm text-gray-800 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-ring"
                 value={eventId}
                 onChange={(e) => setEventId(e.target.value)}
               >
@@ -279,7 +279,7 @@ export default function AutomationsPage() {
           <button
             type="submit"
             disabled={busy}
-            className="rounded bg-brand px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+            className="rounded bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-strong disabled:opacity-40"
           >
             {busy ? "Creating…" : "Create automation"}
           </button>
@@ -289,44 +289,44 @@ export default function AutomationsPage() {
       {loading ? (
         <TableSkeleton rows={5} cols={5} />
       ) : (
-      <div className="overflow-hidden rounded-lg border bg-white shadow-sm">
+      <div className="overflow-hidden rounded-md border border-gray-200 bg-white shadow-sm">
         <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+          <thead className="bg-gray-100 text-left text-[11px] font-bold uppercase tracking-wide text-gray-500">
             <tr>
-              <th className="px-4 py-2 font-medium">Name</th>
-              <th className="px-4 py-2 font-medium">Trigger</th>
-              <th className="px-4 py-2 font-medium">Event</th>
-              <th className="px-4 py-2 font-medium">Rule</th>
-              <th className="px-4 py-2 font-medium text-right">Enabled</th>
+              <th className="px-5 py-2.5 font-bold">Name</th>
+              <th className="px-5 py-2.5 font-bold">Trigger</th>
+              <th className="px-5 py-2.5 font-bold">Event</th>
+              <th className="px-5 py-2.5 font-bold">Rule</th>
+              <th className="px-5 py-2.5 font-bold text-right">Enabled</th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-3 text-gray-400">
+                <td colSpan={5} className="px-5 py-10 text-center text-gray-500">
                   No automations yet.
                 </td>
               </tr>
             )}
             {rows.map((a) => (
               <Fragment key={a.id}>
-                <tr className="border-t">
-                  <td className="px-4 py-2 font-medium">{a.name}</td>
-                  <td className="px-4 py-2 text-gray-500">{triggerLabel(a.trigger)}</td>
-                  <td className="px-4 py-2 text-gray-500">{a.eventName ?? "All events"}</td>
-                  <td className="px-4 py-2">
+                <tr className="border-t border-gray-200 hover:bg-gray-50">
+                  <td className="px-5 py-3 font-medium">{a.name}</td>
+                  <td className="px-5 py-3 text-gray-500">{triggerLabel(a.trigger)}</td>
+                  <td className="px-5 py-3 text-gray-500">{a.eventName ?? "All events"}</td>
+                  <td className="px-5 py-3">
                     <button
                       onClick={() => setExpanded((v) => (v === a.id ? undefined : a.id))}
-                      className="rounded border px-3 py-1 text-xs text-gray-600 hover:bg-gray-50"
+                      className="rounded border border-gray-200 bg-white px-3 py-1 text-xs font-semibold text-gray-600 hover:bg-gray-50"
                     >
                       {expanded === a.id ? "Close" : "Edit rule"}
                     </button>
                   </td>
-                  <td className="px-4 py-2 text-right">
+                  <td className="px-5 py-3 text-right">
                     <button
                       onClick={() => toggle(a.id, !a.enabled)}
                       className={`rounded px-3 py-1 text-xs font-medium ${
-                        a.enabled ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"
+                        a.enabled ? "bg-brand-soft text-brand-strong" : "bg-gray-100 text-gray-500"
                       }`}
                     >
                       {a.enabled ? "On" : "Off"}
@@ -334,7 +334,7 @@ export default function AutomationsPage() {
                   </td>
                 </tr>
                 {expanded === a.id && (
-                  <tr className="border-t">
+                  <tr className="border-t border-gray-200 hover:bg-gray-50">
                     <td colSpan={5} className="p-0">
                       <RuleEditor
                         automation={a}

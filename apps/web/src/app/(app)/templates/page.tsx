@@ -2,8 +2,90 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type EventSummary, type TemplateRow } from "@/lib/api";
+import { createClient } from "@/lib/supabase/client";
 import { PageShell } from "@/components/page-shell";
 import { TableSkeleton } from "@/components/skeleton";
+
+// Public Supabase Storage bucket for template header samples. Uploads go
+// straight from the browser; the public URL is what Meta fetches at approval.
+const MEDIA_BUCKET = "whatsapp-template-media";
+
+const ACCEPT: Record<string, string> = {
+  IMAGE: "image/*",
+  VIDEO: "video/*",
+  DOCUMENT: ".pdf,application/pdf",
+};
+
+/** A sample-media field: paste a URL, or upload a file to Supabase Storage and
+ * use its public URL. Shared by the standard header and carousel cards. */
+function MediaField({
+  format,
+  value,
+  onChange,
+}: {
+  format: "IMAGE" | "VIDEO" | "DOCUMENT";
+  value: string;
+  onChange: (url: string) => void;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | undefined>(undefined);
+
+  async function handleFile(file: File) {
+    setUploading(true);
+    setUploadError(undefined);
+    try {
+      const supabase = createClient();
+      const safe = file.name.replace(/[^\w.\-]+/g, "_");
+      const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safe}`;
+      const { error } = await supabase.storage
+        .from(MEDIA_BUCKET)
+        .upload(path, file, { contentType: file.type || undefined, upsert: false });
+      if (error) throw error;
+      const { data } = supabase.storage.from(MEDIA_BUCKET).getPublicUrl(path);
+      onChange(data.publicUrl);
+    } catch (e) {
+      setUploadError(
+        e instanceof Error ? e.message : "Upload failed — check the storage bucket.",
+      );
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return (
+    <div>
+      <div className="flex gap-2">
+        <input
+          className={INP}
+          placeholder="https://… or upload a file"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <label
+          className={`shrink-0 cursor-pointer rounded border border-gray-200 bg-white px-3 py-2 text-[12.5px] font-semibold text-gray-700 shadow-sm hover:bg-gray-50 ${
+            uploading ? "pointer-events-none opacity-60" : ""
+          }`}
+        >
+          {uploading ? "Uploading…" : "Upload"}
+          <input
+            type="file"
+            className="hidden"
+            accept={ACCEPT[format]}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void handleFile(f);
+              e.target.value = "";
+            }}
+          />
+        </label>
+      </div>
+      {value && !uploading && (
+        <p className="mt-1 truncate text-[11px] text-gray-400">{value}</p>
+      )}
+      {uploadError && <p className="mt-1 text-[11px] text-rose">{uploadError}</p>}
+    </div>
+  );
+}
 
 function StatusPill({ status }: { status: string }) {
   const color =
@@ -533,18 +615,17 @@ export default function TemplatesPage() {
                 </label>
               )}
               {isMediaHeader(headerType) && (
-                <label className="block">
+                <div>
                   <span className={LABEL}>
-                    Sample {headerType.toLowerCase()} URL
-                    <span className="font-normal text-gray-400"> (used for Meta approval)</span>
+                    Sample {headerType.toLowerCase()}
+                    <span className="font-normal text-gray-400"> (paste a URL or upload — used for Meta approval)</span>
                   </span>
-                  <input
-                    className={INP}
-                    placeholder="https://…"
+                  <MediaField
+                    format={headerType}
                     value={headerMediaUrl}
-                    onChange={(e) => setHeaderMediaUrl(e.target.value)}
+                    onChange={setHeaderMediaUrl}
                   />
-                </label>
+                </div>
               )}
             </div>
             )}
@@ -660,15 +741,14 @@ export default function TemplatesPage() {
                           </button>
                         )}
                       </div>
-                      <label className="mb-2.5 block">
-                        <span className={LABEL}>Sample {cardHeaderFormat.toLowerCase()} URL</span>
-                        <input
-                          className={INP}
-                          placeholder="https://…"
+                      <div className="mb-2.5">
+                        <span className={LABEL}>Sample {cardHeaderFormat.toLowerCase()}</span>
+                        <MediaField
+                          format={cardHeaderFormat}
                           value={card.mediaUrl}
-                          onChange={(e) => setCard(ci, { mediaUrl: e.target.value })}
+                          onChange={(url) => setCard(ci, { mediaUrl: url })}
                         />
-                      </label>
+                      </div>
                       <label className="mb-2.5 block">
                         <span className={LABEL}>Card text</span>
                         <textarea
