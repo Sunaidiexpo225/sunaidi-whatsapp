@@ -8,6 +8,7 @@ import {
   type UserRow,
 } from "@/lib/api";
 import { PageShell } from "@/components/page-shell";
+import { TableSkeleton } from "@/components/skeleton";
 
 const ROLES: UserRole[] = ["ADMIN", "SUPERVISOR", "AGENT"];
 
@@ -25,6 +26,7 @@ export default function TeamPage() {
   const [users, setUsers] = useState<UserRow[]>([]);
   const [replies, setReplies] = useState<CannedReplyRow[]>([]);
   const [error, setError] = useState<string | undefined>(undefined);
+  const [loading, setLoading] = useState(true);
 
   // Invite form
   const [email, setEmail] = useState("");
@@ -38,7 +40,11 @@ export default function TeamPage() {
   const [crBusy, setCrBusy] = useState(false);
 
   const loadUsers = useCallback(() => {
-    api.listUsers().then(setUsers).catch((e) => setError(String(e)));
+    api
+      .listUsers()
+      .then(setUsers)
+      .catch((e) => setError(String(e)))
+      .finally(() => setLoading(false));
   }, []);
   const loadReplies = useCallback(() => {
     api.listCannedReplies().then(setReplies).catch((e) => setError(String(e)));
@@ -164,6 +170,9 @@ export default function TeamPage() {
             </p>
           </form>
 
+          {loading ? (
+            <TableSkeleton rows={4} cols={3} />
+          ) : (
           <div className="overflow-hidden rounded-lg border bg-white shadow-sm">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
@@ -203,6 +212,7 @@ export default function TeamPage() {
               </tbody>
             </table>
           </div>
+          )}
         </section>
 
         {/* Canned replies */}

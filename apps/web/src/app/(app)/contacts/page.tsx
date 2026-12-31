@@ -9,6 +9,7 @@ import {
   type TagRow,
 } from "@/lib/api";
 import { PageShell } from "@/components/page-shell";
+import { TableSkeleton } from "@/components/skeleton";
 
 function ConsentPill({ consent }: { consent: string }) {
   const color =
@@ -137,6 +138,7 @@ export default function ContactsPage() {
   const [tagId, setTagId] = useState("");
   const [consent, setConsent] = useState<"" | ConsentFilter>("");
   const [error, setError] = useState<string | undefined>(undefined);
+  const [loading, setLoading] = useState(true);
 
   const [showImport, setShowImport] = useState(false);
   const [importText, setImportText] = useState("");
@@ -155,7 +157,8 @@ export default function ContactsPage() {
         consent: consent || undefined,
       })
       .then(setRows)
-      .catch((e) => setError(String(e)));
+      .catch((e) => setError(String(e)))
+      .finally(() => setLoading(false));
   }, [search, tagId, consent]);
 
   useEffect(() => {
@@ -298,6 +301,9 @@ export default function ContactsPage() {
         </select>
       </div>
 
+      {loading ? (
+        <TableSkeleton rows={8} cols={5} />
+      ) : (
       <div className="overflow-hidden rounded-lg border bg-white shadow-sm">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
@@ -353,6 +359,7 @@ export default function ContactsPage() {
           </tbody>
         </table>
       </div>
+      )}
     </PageShell>
   );
 }

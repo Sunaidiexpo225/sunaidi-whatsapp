@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type EventSummary, type TemplateRow } from "@/lib/api";
 import { PageShell } from "@/components/page-shell";
+import { TableSkeleton } from "@/components/skeleton";
 
 function StatusPill({ status }: { status: string }) {
   const color =
@@ -192,6 +193,7 @@ export default function TemplatesPage() {
   const [rows, setRows] = useState<TemplateRow[]>([]);
   const [events, setEvents] = useState<EventSummary[]>([]);
   const [error, setError] = useState<string | undefined>(undefined);
+  const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | undefined>(undefined);
   const [showForm, setShowForm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -221,7 +223,11 @@ export default function TemplatesPage() {
   ]);
 
   const load = useCallback(() => {
-    api.listTemplates().then(setRows).catch((e) => setError(String(e)));
+    api
+      .listTemplates()
+      .then(setRows)
+      .catch((e) => setError(String(e)))
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
@@ -892,6 +898,9 @@ export default function TemplatesPage() {
         </form>
       )}
 
+      {loading ? (
+        <TableSkeleton rows={5} cols={6} />
+      ) : (
       <div className="overflow-hidden rounded-lg border bg-white shadow-sm">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
@@ -937,6 +946,7 @@ export default function TemplatesPage() {
           </tbody>
         </table>
       </div>
+      )}
     </PageShell>
   );
 }
