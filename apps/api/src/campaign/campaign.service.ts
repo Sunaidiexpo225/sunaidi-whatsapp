@@ -1,8 +1,14 @@
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { CampaignStatus, ConsentStatus, Prisma, type PrismaClient } from "@sunaidi/db";
 import { Queue } from "bullmq";
 import { PRISMA } from "../db/prisma.module";
 import { CAMPAIGN_SEND_QUEUE, type CampaignSendJob } from "../queue/queue.constants";
+import { CacheService } from "../cache/cache.service";
+
+// Sub-event reach aggregates over the whole VDMS visitor table (~57k rows) and
+// changes slowly, so cache it for a few minutes.
+const SUB_EVENTS_CACHE_KEY = "campaign:sub-events";
+const SUB_EVENTS_TTL_SECONDS = 300;
 
 export interface CampaignRecipientInput {
   /** Recipient phone in E.164 (no +), e.g. 9665XXXXXXXX. */
@@ -85,6 +91,7 @@ export class CampaignService {
   constructor(
     @Inject(PRISMA) private readonly prisma: PrismaClient,
     @Inject(CAMPAIGN_SEND_QUEUE) private readonly queue: Queue<CampaignSendJob>,
+    @Optional() private readonly cache?: CacheService,
   ) {}
 
   /** List recent campaigns with per-status recipient counts. */
@@ -274,6 +281,15 @@ export class CampaignService {
   /** List every VDMS sub-event with its opted-in reach, for the audience
    * picker. Independent of connected numbers so it works before go-live. */
   async listSubEvents(): Promise<SubEventReach[]> {
+    if (this.cache) {
+      return this.cache.wrap(SUB_EVENTS_CACHE_KEY, SUB_EVENTS_TTL_SECONDS, () =>
+        this.computeSubEvents(),
+      );
+    }
+    return this.computeSubEvents();
+  }
+
+  private async computeSubEvents(): Promise<SubEventReach[]> {
     const [subEvents, counts] = await Promise.all([
       this.prisma.vdmsSubEvent.findMany({
         select: { id: true, name: true, event: { select: { id: true, name: true } } },
